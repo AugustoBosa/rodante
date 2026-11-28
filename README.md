@@ -1,4 +1,8 @@
-# Rodante
+# Rodante: cadeira de rodas para cachorro sob medida, grátis
+
+**Usar online:** https://augustobosa.github.io/rodante/
+
+> **In English:** Free, open-source designer for DIY dog wheelchairs (rear, front or 4-wheel). Enter your dog's measurements and the materials you have; get a 3D model with dimensions, bill of materials, tube cut list, STL/STEP files for the 3D-printed connectors, assembly steps and a printable PDF sheet. Runs in the browser, available in Portuguese and English.
 
 Site gratuito e de código aberto que gera o projeto de uma **cadeira de rodas para cães** (traseira, dianteira ou de 4 rodas) a partir das medidas do animal. Em português e inglês. A pessoa informa as medidas e os materiais que tem e recebe:
 
