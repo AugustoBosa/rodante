@@ -1,53 +1,52 @@
-# Rodante: cadeira de rodas para cachorro sob medida, grátis
+# Rodante: free custom dog wheelchair designer
+[![en](https://img.shields.io/badge/lang-en-red.svg)](README.md) [![pt-br](https://img.shields.io/badge/lang-pt--br-green.svg)](README.pt-br.md)
 
-**Usar online:** https://augustobosa.github.io/rodante/
+**Use it online:** https://augustobosa.github.io/rodante/
 
-> **In English:** Free, open-source designer for DIY dog wheelchairs (rear, front or 4-wheel). Enter your dog's measurements and the materials you have; get a 3D model with dimensions, bill of materials, tube cut list, STL/STEP files for the 3D-printed connectors, assembly steps and a printable PDF sheet. Runs in the browser, available in Portuguese and English.
+Free, open-source website that designs a **dog wheelchair** (rear, front or 4-wheel) from the animal's measurements. Available in Portuguese and English. You enter the measurements and the materials you have, and get:
 
-Site gratuito e de código aberto que gera o projeto de uma **cadeira de rodas para cães** (traseira, dianteira ou de 4 rodas) a partir das medidas do animal. Em português e inglês. A pessoa informa as medidas e os materiais que tem e recebe:
+- 3D model of the frame with dimensions and exploded view;
+- bill of materials (BOM) and tube cut list (CSV);
+- **STL** files for the 3D-printed connectors (tee, elbow, axle mount, end cap, saddle clip) and **STEP** files for each part and the full assembly;
+- step-by-step assembly and safety warnings;
+- a `.zip` package with everything, a shareable link and a print-ready PDF sheet.
 
-- modelo 3D do quadro com cotas e vista explodida;
-- lista de materiais (BOM) e lista de cortes de tubo (CSV);
-- arquivos **STL** das conexões impressas (tê, cotovelo, suporte do eixo, ponteira, clip da sela) e **STEP** de cada peça e do conjunto montado;
-- passo a passo de montagem e alertas de segurança;
-- um pacote `.zip` com tudo, um link compartilhável e a prancha pronta para imprimir em PDF.
+Everything runs in the browser. No account, no server; projects are stored in the user's `localStorage`.
 
-Tudo roda no navegador. Não há conta nem servidor, e os projetos ficam no `localStorage` de quem usa.
+> **Warning:** no design replaces an assessment by a veterinarian or physiotherapist. This is a homemade project and has not been lab tested. Default values (clearances, tube Ø by weight, 40 kg limit) are estimates and live in `app/src/model/defaults.ts` for calibration.
 
-> **Aviso:** nenhum projeto substitui a avaliação de um veterinário ou fisioterapeuta. O projeto é caseiro e não passou por teste de laboratório. Os valores padrão (folgas, Ø do tubo por peso, limite de 40 kg) são estimativas e ficam em `app/src/model/defaults.ts` para calibração.
-
-## Rodar
+## Run
 
 ```bash
 cd app
 npm install
 npm run dev      # http://localhost:5173
-npm test         # regras do quadro, peças CAD, link, pacote zip
-npm run build    # gera app/dist (site estático)
+npm test         # frame rules, CAD parts, link, zip package
+npm run build    # builds app/dist (static site)
 ```
 
-## Publicar
+## Deploy
 
-No ar em **https://augustobosa.github.io/rodante/**. O GitHub Pages publica a branch `gh-pages`, que contém só o `app/dist` compilado.
+Live at **https://augustobosa.github.io/rodante/**. GitHub Pages serves the `gh-pages` branch, which holds only the compiled `app/dist`.
 
-- Automático: `.github/workflows/deploy.yml` testa, compila e atualiza a `gh-pages` a cada push em `master`.
-- Manual, se o Actions estiver fora: rode `npm run build` em `app/` e envie o conteúdo de `app/dist` (mais um `.nojekyll`) para a branch `gh-pages`.
+- Automatic: `.github/workflows/deploy.yml` tests, builds and updates `gh-pages` on every push to `master`.
+- Manual, if Actions is down: run `npm run build` in `app/` and push the contents of `app/dist` (plus a `.nojekyll`) to the `gh-pages` branch.
 
-## Estrutura
+## Structure
 
-| Pasta | O que tem |
+| Folder | Contents |
 |---|---|
-| `app/src/model/` | Regras do quadro em TS puro (`design.ts`), BOM e cortes (`bom.ts`), botões de calibração (`defaults.ts`) |
-| `app/src/cad/` | Peças em Replicad (`pecas.ts`), rodando num Web Worker (`worker.ts`) |
-| `app/src/ui/` | Telas: início, wizard, prancha técnica com 3D, meus projetos |
-| `app/src/store.ts` | localStorage, link compartilhável e validação de dados importados |
-| `app/src/i18n.ts` | Português/inglês: cada texto leva as duas versões, `tr('pt', 'en')` |
-| `graphify-out/` | Grafo de conhecimento local (fora do git), atualizado a cada commit |
-| `wiki/` | Pesquisa de apoio (medidas, biomecânica, materiais, licenças) |
-| `docs/` | Proposta de interface e plano de execução |
+| `app/src/model/` | Frame rules in plain TS (`design.ts`), BOM and cuts (`bom.ts`), calibration knobs (`defaults.ts`) |
+| `app/src/cad/` | Parts in Replicad (`pecas.ts`), running in a Web Worker (`worker.ts`) |
+| `app/src/ui/` | Screens: home, wizard, technical sheet with 3D, my projects |
+| `app/src/store.ts` | localStorage, shareable link and validation of imported data |
+| `app/src/i18n.ts` | Portuguese/English: each string carries both versions, `tr('pt', 'en')` |
+| `graphify-out/` | Local knowledge graph (not in git), updated on every commit |
+| `wiki/` | Supporting research (measurements, biomechanics, materials, licenses), in Portuguese |
+| `docs/` | Interface proposal and execution plan, in Portuguese |
 
-## Licenças
+## Licenses
 
-- Código deste repositório: MIT (`LICENSE`).
-- `replicad`: MIT. `replicad-opencascadejs` (OpenCascade compilado para WASM): **LGPL-2.1**, usado sem modificação e carregado como biblioteca separada.
-- Faixas de peso e altura por raça: aproximações dos padrões AKC, usadas só como alerta.
+- Code in this repository: MIT (`LICENSE`).
+- `replicad`: MIT. `replicad-opencascadejs` (OpenCascade compiled to WASM): **LGPL-2.1**, used unmodified and loaded as a separate library.
+- Weight and height ranges by breed: approximations of AKC standards, used only as warnings.
