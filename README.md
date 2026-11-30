@@ -41,9 +41,6 @@ Live at **https://augustobosa.github.io/rodante/**. GitHub Pages serves the `gh-
 | `app/src/ui/` | Screens: home, wizard, technical sheet with 3D, my projects |
 | `app/src/store.ts` | localStorage, shareable link and validation of imported data |
 | `app/src/i18n.ts` | Portuguese/English: each string carries both versions, `tr('pt', 'en')` |
-| `graphify-out/` | Local knowledge graph (not in git), updated on every commit |
-| `wiki/` | Supporting research (measurements, biomechanics, materials, licenses), in Portuguese |
-| `docs/` | Interface proposal and execution plan, in Portuguese |
 
 ## Licenses
 

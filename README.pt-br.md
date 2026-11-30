@@ -41,9 +41,6 @@ No ar em **https://augustobosa.github.io/rodante/**. O GitHub Pages publica a br
 | `app/src/ui/` | Telas: início, wizard, prancha técnica com 3D, meus projetos |
 | `app/src/store.ts` | localStorage, link compartilhável e validação de dados importados |
 | `app/src/i18n.ts` | Português/inglês: cada texto leva as duas versões, `tr('pt', 'en')` |
-| `graphify-out/` | Grafo de conhecimento local (fora do git), atualizado a cada commit |
-| `wiki/` | Pesquisa de apoio (medidas, biomecânica, materiais, licenças) |
-| `docs/` | Proposta de interface e plano de execução |
 
 ## Licenças
 
