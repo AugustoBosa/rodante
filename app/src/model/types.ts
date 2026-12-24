@@ -42,6 +42,14 @@ export interface Ajustes {
 
 export type TipoCadeira = 'traseira' | 'dianteira' | 'quatro'
 
+/** Como o cão fica preso e acolchoado. */
+export interface Fixacao {
+  apoio: 'cintas' | 'aneis' | 'funda' // o que segura o quadril (só a traseira escolhe)
+  barriga: boolean // cinta no meio do tronco
+  estribos: boolean // alças que suspendem as patas de trás, sempre o par
+  almofada: 'fechada' | 'capa' | 'espaguete'
+}
+
 export interface Projeto {
   versao: 1
   id: string
@@ -55,6 +63,7 @@ export interface Projeto {
   ajustes: Ajustes
   avisoVet: boolean
   antitombo?: boolean // rodinhas dianteiras removíveis (só na traseira)
+  fixacao?: Fixacao // ausente = duas cintas, como nos projetos antigos
 }
 
 export interface ParamsImpressao {

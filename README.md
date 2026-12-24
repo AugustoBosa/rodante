@@ -9,6 +9,7 @@ Free, open-source website that designs a **dog wheelchair** (rear, front or 4-wh
 - bill of materials (BOM) and tube cut list (CSV);
 - **STL** files for the 3D-printed connectors (tee, elbow, axle mount, end cap, saddle clip) and **STEP** files for each part and the full assembly;
 - with **PVC** pipe, the option of store-bought metric solvent-weld tees and elbows (20, 25, 32 or 40 mm), with or without a 3D printer;
+- a choice of straps, leg rings or fabric sling, plus belly strap, stirrups and padding, with a fit and skin checklist;
 - step-by-step assembly and safety warnings;
 - a `.zip` package with everything, a shareable link and a print-ready PDF sheet.
 

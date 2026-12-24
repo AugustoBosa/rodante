@@ -21,3 +21,7 @@ export function corPeca(s: SpecPeca): string {
 
 /** Cintas, arnês e sela (fita de nylon): cor de tecido, longe das cores das peças. */
 export const COR_CINTA = '#3b3a46'
+/** Espuma, onde a fita encosta no corpo. */
+export const COR_ALMOFADA = '#a3a04e'
+/** Pano da funda. */
+export const COR_FUNDA = '#6b6880'

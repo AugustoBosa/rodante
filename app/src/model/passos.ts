@@ -5,6 +5,7 @@ import { ANTITOMBO, FOLGAS_CUPOM } from './defaults'
 import { nomePeca } from './design'
 import { arruelasPorRoda, cintas, parafusosTrava, REFORCO_MM } from './bom'
 import { conexaoDe, medidaPvc } from './conexoesPvc'
+import { ALMOFADAS, fixacaoDe } from './fixacao'
 import { formatoNumero, tr } from '../i18n'
 
 /** Movimento de uma peça no passo, em mm a partir do lugar final. */
@@ -152,6 +153,19 @@ export function passos(p: Projeto, d: Design): Passo[] {
   const naFrente = (id: string) => meio.get(id)![0] < eixos[0]
   const antitombo = ids(/-anti(perna|suporte|roda)$/)
   const c = cintas(p, d)
+  const f = fixacaoDe(p)
+  // pôr o cão nesta ordem; tirar na ordem contrária
+  const ordem = (
+    p.tipo === 'traseira'
+      ? [
+          tr('vista o peitoral', 'put the chest harness on'),
+          f.apoio === 'aneis' ? tr('passe as pernas de trás pelos anéis', 'put the hind legs through the rings') : f.apoio === 'funda' ? tr('passe as pernas de trás pelos furos da funda', 'put the hind legs through the sling holes') : tr('feche as cintas sob o corpo', 'close the straps under the body'),
+          tr('levante a frente dos trilhos e prenda no peitoral', 'lift the front of the rails and clip them to the harness'),
+        ]
+      : p.tipo === 'dianteira'
+        ? [tr('vista o arnês de quadril', 'put the hip harness on'), tr('feche as cintas sob o corpo', 'close the straps under the body'), tr('prenda o arnês nas ponteiras de trás', 'tie the harness to the rear end caps')]
+        : [tr('deite o cão sobre a sela, com as quatro pernas para baixo', 'lower the dog onto the sling, all four legs hanging down'), tr('feche as cintas sob o corpo', 'close the straps under the body')]
+  ).concat(c.barriga ? tr('feche a cinta de barriga', 'close the belly strap') : [], f.estribos ? tr('ponha os dois estribos, acima do jarrete', 'put both stirrups on, above the hock') : [])
   const nRodas = d.rodas.length - antitombo.length / 3
   const encaixes = parafusosTrava(p, d)
   const nArruelas = arruelasPorRoda(p)
@@ -246,21 +260,72 @@ export function passos(p: Projeto, d: Design): Passo[] {
     {
       id: 'cintas',
       titulo: semImpressora ? tr('Prenda as cintas', 'Attach the straps') : tr('Prenda os clips e as cintas', 'Attach the clips and straps'),
-      texto: (semImpressora ? tr('Dê a volta no trilho com a fita, feche com o velcro e ponha uma abraçadeira de nylon de cada lado, para ela não correr. Leve a fita ao outro trilho por baixo do corpo, com a espuma virada para o cão.', 'Loop the webbing around the rail, close it with the velcro and put a cable tie on each side so it does not slide. Run it under the body to the other rail, with the foam facing the dog.') : tr('Encaixe os clips no trilho por baixo e passe a fita de um lado ao outro, com a espuma virada para o corpo.', 'Snap the clips onto the rail from below and run the webbing from side to side, with the foam facing the body.')) +
-        ' ' + (c.ligacoes === 0
-          ? tr('A sela de corpo inteiro fica pendurada nas cintas, com apoio no peito e na barriga.', 'The full-body sling hangs from the straps and supports chest and belly.')
-          : p.tipo === 'dianteira'
+      texto: [
+        semImpressora
+          ? tr('Dê a volta no trilho com cada fita, feche com o velcro e ponha uma abraçadeira de nylon de cada lado, para ela não correr.', 'Loop each strap around the rail, close it with the velcro and put a cable tie on each side so it does not slide.')
+          : tr('Encaixe os clips no trilho por baixo.', 'Snap the clips onto the rail from below.'),
+        f.apoio === 'aneis'
+          ? tr('Cada anel sai do trilho à frente da perna, passa por dentro da coxa e volta ao mesmo trilho atrás dela. Forre com a espuma o trecho que encosta na virilha. Ligue os dois anéis no meio com uma tira frouxa de velcro.', 'Each ring leaves the rail in front of the leg, passes inside the thigh and returns to the same rail behind it. Pad the part that touches the groin. Join the two rings in the middle with a loose velcro strip.')
+          : f.apoio === 'funda'
+            ? tr('Costure o pano em duas fitas, uma na borda da frente e outra na de trás, e prenda as pontas no trilho. Corte os furos das pernas e uma abertura para o xixi e o cocô, faça a bainha e forre as bordas com a espuma.', 'Stitch the cloth to two straps, one along the front edge and one along the rear, and attach the ends to the rail. Cut the leg holes and an opening for pee and poop, hem them and pad the edges with the foam.')
+            : tr('Passe cada fita de um lado ao outro por baixo do corpo, com a espuma virada para o cão.', 'Run each strap from side to side under the body, with the foam facing the dog.'),
+        c.barriga && tr('A cinta de barriga fica no meio do tronco: ela acompanha a barriga, sem puxar para cima.', 'The belly strap sits mid-body: it follows the belly without pulling up.'),
+        c.ligacoes === 0 && tr('A sela de corpo inteiro fica pendurada nas cintas, com apoio no peito e na barriga.', 'The full-body sling hangs from the straps and supports chest and belly.'),
+      ].filter(Boolean).join(' '),
+      alerta:
+        f.apoio === 'aneis'
+          ? tr('Não deixe de pôr a tira do meio: ela segura os anéis no lugar. Em cão macho, puxe a tira para a frente ou para trás, longe dos genitais.', 'Do not skip the middle strip: it keeps the rings in place. On a male dog, slide it forward or back, away from the genitals.')
+          : f.apoio === 'funda'
+            ? tr('Antes de pôr o cão, pendure na funda um peso igual ao dele e veja se a costura aguenta.', "Before putting the dog in, hang a weight equal to the dog's from the sling and check that the stitching holds.")
+            : undefined,
+      itens: [
+        `${formatoNumero(c.fitaM)} m ${tr('de fita de nylon', 'of nylon webbing')}`,
+        `${c.velcros}× ${tr('velcro ou fivela', 'velcro or buckle')}`,
+        ALMOFADAS.find((a) => a.id === f.almofada)!.nome,
+        ...(f.apoio === 'funda' ? [tr('Tecido da funda', 'Sling fabric')] : []),
+      ],
+      move: ids(/-clip-/).map((id) => mv(id, [0, 0, -90])),
+      cintas: true,
+    },
+    {
+      id: 'arnes',
+      titulo: c.ligacoes === 0 ? tr('Forre o trilho', 'Pad the rail') : tr('Prenda o arnês e forre o trilho', 'Attach the harness and pad the rail'),
+      texto: [
+        f.estribos && tr('Amarre um cordão com trava em cada ponta da barra de trás e ponha o tubo macio na alça da perna.', 'Tie a cord with a lock to each end of the rear crossbar and slip the soft tubing over the leg loop.'),
+        tr('Forre o trilho com a espuma onde ele encosta no corpo.', 'Pad the rail with foam where it touches the body.'),
+        c.ligacoes > 0 && (p.tipo === 'dianteira'
             ? tr('Amarre o arnês de quadril nas ponteiras de trás.', 'Tie the hip harness to the rear end caps.')
             : tr('Amarre o peitoral nas ponteiras da frente.', 'Tie the chest harness to the front end caps.')),
-      itens: [`${formatoNumero(c.fitaM)} m ${tr('de fita de nylon', 'of nylon webbing')}`, `${c.sela + c.ligacoes}× ${tr('velcro ou fivela', 'velcro or buckle')}`, tr('Espuma ou neoprene', 'Foam or neoprene')],
-      move: ids(/-clip-/).map((id) => mv(id, [0, 0, -90])),
+      ].filter(Boolean).join(' '),
+      itens: [
+        ...(p.tipo === 'traseira' ? [tr('Peitoral (arnês)', 'Chest harness')] : p.tipo === 'dianteira' ? [tr('Arnês de quadril', 'Hip harness')] : []),
+        ...(f.estribos ? [`2× ${tr('estribo', 'stirrup')}`] : []),
+        ALMOFADAS.find((a) => a.id === f.almofada)!.nome,
+      ],
+      move: [],
       cintas: true,
     },
     {
       id: 'cao',
       titulo: tr('Coloque o cão', 'Put the dog in'),
-      texto: tr('Com duas pessoas: uma segura e acalma, a outra fecha as cintas. Confira de lado e por trás: patas tocando o chão, coluna reta, nada raspando.', 'With two people: one holds and calms the dog, the other closes the straps. Check from the side and from behind: paws touching the ground, straight spine, nothing rubbing.'),
+      texto:
+        tr('Com duas pessoas: uma segura e acalma, a outra prende. Nesta ordem: {ordem}.', 'With two people: one holds and calms the dog, the other straps it in. In this order: {ordem}.', { ordem: ordem.join('; ') }) +
+        ' ' +
+        (f.estribos
+          ? tr('Confira de lado e por trás: patas de trás suspensas, coluna reta, nada raspando.', 'Check from the side and from behind: hind paws off the ground, straight spine, nothing rubbing.')
+          : tr('Confira de lado e por trás: patas tocando o chão, coluna reta, nada raspando.', 'Check from the side and from behind: paws touching the ground, straight spine, nothing rubbing.')),
       alerta: tr('Primeiras vezes de 5 a 10 minutos, sempre com alguém junto.', 'First sessions of 5 to 10 minutes, always with someone nearby.'),
+      move: [],
+      cintas: true,
+      cao: true,
+    },
+    {
+      id: 'tirar',
+      titulo: tr('Tire o cão e olhe a pele', 'Take the dog out and check the skin'),
+      texto:
+        (f.estribos ? tr('Solte os dois estribos primeiro.', 'Release both stirrups first.') + ' ' : '') +
+        tr('Desfaça na ordem contrária, com alguém segurando o corpo até o fim. Depois passe a mão onde a cadeira encosta: virilha, barriga, peito, axilas e quadril. A lista completa está em Ajuste e pele.', 'Undo everything in reverse order, with someone holding the body until the end. Then run your hand over every contact point: groin, belly, chest, armpits and hips. The full list is under Fit and skin.'),
+      alerta: tr('Na cadeira o cão não consegue deitar: tire para descansar e nunca deixe sozinho.', 'A dog cannot lie down in the cart: take it out to rest and never leave it alone.'),
       move: [],
       cintas: true,
       cao: true,

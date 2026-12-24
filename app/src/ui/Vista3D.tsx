@@ -2,16 +2,17 @@ import { forwardRef, Suspense, useEffect, useImperativeHandle, useLayoutEffect, 
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bounds, Html, Line, OrbitControls } from '@react-three/drei'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
-import { Box3, BufferAttribute, BufferGeometry, CatmullRomCurve3, Matrix4, Quaternion, Vector3, type Group } from 'three'
+import { Box3, BufferAttribute, BufferGeometry, CatmullRomCurve3, DoubleSide, Matrix4, Quaternion, Vector3, type Group } from 'three'
 import type { ShapeMesh } from 'replicad'
-import type { Design, Medidas, TipoCadeira, V3 } from '../model/types'
+import type { Design, Fixacao, Medidas, TipoCadeira, V3 } from '../model/types'
 import { tr } from '../i18n'
-import { COR, DepoisDoPrimeiroQuadro, Tinta } from './tinta3d'
+import { COR, DepoisDoPrimeiroQuadro, gradiente, Tinta } from './tinta3d'
 import { Cao3D, useCao } from './Cao3D'
 import { movimentoReduzido } from './tela'
-import { COR_CINTA, corPeca } from './coresPecas'
+import { COR_ALMOFADA, COR_CINTA, COR_FUNDA, corPeca } from './coresPecas'
 import { comprimentoClip } from '../model/design'
 import { FITA_L } from '../model/defaults'
+import { FIXACAO_PADRAO } from '../model/fixacao'
 import type { EstadoPeca } from '../model/passos'
 
 function useGeometria(mesh: ShapeMesh) {
@@ -164,23 +165,85 @@ function Cota({ de, ate, texto }: { de: V3; ate: V3; texto: string }) {
   )
 }
 
-/** Fita de nylon passando pelos pontos (tubo fino, cor de tecido). */
-function Cinta({ pontos, fechada = false }: { pontos: V3[]; fechada?: boolean }) {
-  const curva = useMemo(() => new CatmullRomCurve3(pontos.map((p) => new Vector3(...p)), fechada), [pontos, fechada])
+const curvaDe = (pontos: V3[], fechada = false) => new CatmullRomCurve3(pontos.map((p) => new Vector3(...p)), fechada)
+
+/** Fita de nylon passando pelos pontos (tubo fino, cor de tecido). `espuma`: trecho [de, até] da fita coberto pela almofada. */
+function Cinta({ pontos, fechada = false, espuma }: { pontos: V3[]; fechada?: boolean; espuma?: readonly [number, number] }) {
+  const curva = useMemo(() => curvaDe(pontos, fechada), [pontos, fechada])
+  const forro = useMemo(() => espuma && curvaDe(Array.from({ length: 13 }, (_, i) => curva.getPointAt(espuma[0] + ((espuma[1] - espuma[0]) * i) / 12).toArray())), [curva, espuma])
   return (
-    <mesh>
-      <tubeGeometry args={[curva, 64, 5, 8, fechada]} />
-      <Tinta cor={COR_CINTA} traco={1} />
-    </mesh>
+    <>
+      <mesh>
+        <tubeGeometry args={[curva, 64, 5, 8, fechada]} />
+        <Tinta cor={COR_CINTA} traco={1} />
+      </mesh>
+      {forro && (
+        <mesh>
+          <tubeGeometry args={[forro, 32, 10, 10, false]} />
+          <Tinta cor={COR_ALMOFADA} traco={1} />
+        </mesh>
+      )}
+    </>
   )
 }
 
+/** Pano entre a fita da frente e a de trás, com um furo por perna (centros em `furos`, raio em mm). */
+function Funda({ frente, tras, furos, raio }: { frente: V3[]; tras: V3[]; furos: [number, number][]; raio: number }) {
+  const g = useMemo(() => {
+    const [NU, NV] = [60, 120]
+    const [a, b] = [curvaDe(frente), curvaDe(tras)].map((c) => c.getSpacedPoints(NV))
+    const pos: number[] = []
+    for (let u = 0; u <= NU; u++) for (let v = 0; v <= NV; v++) pos.push(...a[v].clone().lerp(b[v], u / NU).toArray())
+    const idx: number[] = []
+    for (let u = 0; u < NU; u++)
+      for (let v = 0; v < NV; v++) {
+        const i = u * (NV + 1) + v
+        if (furos.some(([x, y]) => Math.hypot(pos[i * 3] - x, pos[i * 3 + 1] - y) < raio)) continue
+        idx.push(i, i + 1, i + NV + 1, i + 1, i + NV + 2, i + NV + 1)
+      }
+    const geo = new BufferGeometry()
+    geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
+    geo.setIndex(idx)
+    geo.computeVertexNormals()
+    // borda acolchoada de cada furo: segue o pano no ponto mais próximo da malha
+    const z = (x: number, y: number) => {
+      let [melhor, dist] = [0, Infinity]
+      for (let i = 0; i < pos.length; i += 3) {
+        const q = Math.hypot(pos[i] - x, pos[i + 1] - y)
+        if (q < dist) [melhor, dist] = [pos[i + 2], q]
+      }
+      return melhor
+    }
+    const bordas = furos.map(([x, y]) =>
+      Array.from({ length: 16 }, (_, i): V3 => {
+        const [px, py] = [x + raio * Math.cos((i / 8) * Math.PI), y + raio * Math.sin((i / 8) * Math.PI)]
+        return [px, py, z(px, py)]
+      }),
+    )
+    return { geo, bordas }
+  }, [frente, tras, furos, raio])
+  return (
+    <>
+      <mesh geometry={g.geo}>
+        <meshToonMaterial color={COR_FUNDA} gradientMap={gradiente} side={DoubleSide} />
+      </mesh>
+      {g.bordas.map((b, i) => (
+        <Cinta key={i} pontos={b} fechada espuma={ESPUMA_FURO} />
+      ))}
+    </>
+  )
+}
+
+const ESPUMA = [0.28, 0.72] as const // parte da fita que encosta no corpo
+const ESPUMA_FURO = [0, 1] as const
+const ESPUMA_PEITO = [0.62, 0.88] as const // parte de baixo do anel do peitoral
+
 /**
  * Cão dentro do quadro: quadril sobre o eixo (traseira) ou ombro sobre o eixo dianteiro. As patas apoiadas
- * nas rodas não andam. Desenha as cintas da sela (uma por par de clips, por baixo da barriga) e o arnês
- * (peitoral ou de quadril) ligado às ponteiras.
+ * nas rodas não andam. Desenha o que segura o corpo (cintas, anéis de perna ou funda), a cinta de barriga,
+ * os estribos e o arnês (peitoral ou de quadril) ligado às ponteiras.
  */
-function CaoNoQuadro({ med, d, tipo, andar, onCorpo, soCintas = false }: { med: Medidas; d: Design; tipo: TipoCadeira; andar: boolean; onCorpo: (b: Box3) => void; soCintas?: boolean }) {
+function CaoNoQuadro({ med, d, tipo, andar, onCorpo, fixacao: f, soCintas = false }: { med: Medidas; d: Design; tipo: TipoCadeira; fixacao: Fixacao; andar: boolean; onCorpo: (b: Box3) => void; soCintas?: boolean }) {
   const cao = useCao(med, tipo)
   const m = cao.marcos
   const ombro = tipo === 'traseira' ? d.xCao - m.quadril : d.xCao
@@ -195,14 +258,36 @@ function CaoNoQuadro({ med, d, tipo, andar, onCorpo, soCintas = false }: { med: 
     const fundo = (x: number) => (x > ombro + m.quadril * 0.8 ? m.virilha : x < ombro + m.quadril * 0.2 ? m.axila : m.barriga) - 6
     const meia = m.largura * 0.36
     const meioClip = comprimentoClip({ fitaL: FITA_L }) / 2
-    const xs = [...new Set(d.juntas.filter((j) => j.spec.tipo === 'clipSela' && j.pos[1] < 0).map((j) => Math.round(j.pos[0] + meioClip)))]
-    const sela: V3[][] = xs.map((x) => {
+    const xs = [...new Set(d.juntas.filter((j) => j.spec.tipo === 'clipSela' && j.pos[1] < 0 && !j.id.endsWith('barriga')).map((j) => Math.round(j.pos[0] + meioClip)))]
+    const sob = (x: number): V3[] => {
       const z = fundo(x)
       return [[x, -yC, H], [x, -meia, z + 18], [x, 0, z], [x, meia, z + 18], [x, yC, H]]
-    })
+    }
+    const xBarriga = d.juntas.find((j) => j.id === 'E-clip-barriga')?.pos[0]
+    const barriga = xBarriga === undefined ? null : sob(xBarriga + meioClip)
+    const yPerna = m.largura * 0.25
+    const xQuadril = ombro + m.quadril
+    // anel: do clip da frente ao de trás do mesmo lado, por dentro da coxa
+    const zAnel = m.virilha - 6
+    const [xa0, xa1] = [Math.min(...xs), Math.max(...xs)]
+    const aneis: V3[][] = f.apoio === 'aneis' ? [-1, 1].map((s) => [[xa0, s * yC, H], [(xa0 + xQuadril) / 2, s * yPerna, zAnel + 6], [xQuadril, s * 16, zAnel], [(xa1 + xQuadril) / 2, s * yPerna, zAnel + 6], [xa1, s * yC, H]]) : []
+    const conector: V3[] | null = aneis.length ? [[xQuadril, -16, zAnel], [xQuadril, 0, zAnel - 4], [xQuadril, 16, zAnel]] : null
+    const sela: V3[][] = f.apoio === 'aneis' ? aneis : xs.map(sob)
+    const funda = f.apoio === 'funda' ? { frente: sob(xa0), tras: sob(xa1), furos: [-1, 1].map((s): [number, number] => [xQuadril, s * yPerna]), raio: m.largura * 0.2 } : null
+    // estribo: alça na perna, acima do jarrete, e cordão até a barra de trás
+    const xPata = ombro + m.xPataT + m.quadril * 0.05 // a perna passa atrás dos dedos nesta altura
+    const zJarrete = m.virilha * 0.58
+    const [pernaX, pernaY] = [m.quadril * 0.13, m.largura * 0.22]
+    const estribos = f.estribos
+      ? [-1, 1].map((s) => ({
+          alca: Array.from({ length: 12 }, (_, i): V3 => [xPata + pernaX * Math.cos((i / 6) * Math.PI), s * yPerna + pernaY * Math.sin((i / 6) * Math.PI), zJarrete]),
+          cordao: [[xPata + pernaX, s * yPerna, zJarrete], [d.cotas.comprimentoTrilho, s * yPerna * 1.4, H]] as V3[],
+        }))
+      : []
+    const comum = { sela, barriga, conector, funda, estribos }
     // arnês: anel no peito (ponteiras na frente) ou no quadril (ponteiras atrás), ligado às ponteiras
     const pont = d.juntas.filter((j) => j.spec.tipo === 'ponteira')
-    if (!pont.length) return { sela, anel: null, ligas: [] as V3[][] }
+    if (!pont.length) return { ...comum, anel: null, ligas: [] as V3[][] }
     const naFrente = pont[0].pos[0] < ombro + m.quadril / 2
     const xa = naFrente ? ombro + m.quadril * 0.1 : ombro + m.quadril * 0.95
     const base = naFrente ? m.axila : m.virilha
@@ -214,8 +299,8 @@ function CaoNoQuadro({ med, d, tipo, andar, onCorpo, soCintas = false }: { med: 
       return [xa, ry * Math.cos(a), cz + rz * Math.sin(a)]
     })
     const ligas: V3[][] = pont.map((j) => [j.pos, [xa, Math.sign(j.pos[1]) * ry, cz - rz * 0.3]])
-    return { sela, anel, ligas }
-  }, [d, m, ombro, H])
+    return { ...comum, anel, ligas }
+  }, [d, m, ombro, H, f.apoio, f.estribos])
   return (
     <>
       {!soCintas && (
@@ -224,9 +309,18 @@ function CaoNoQuadro({ med, d, tipo, andar, onCorpo, soCintas = false }: { med: 
         </group>
       )}
       {cintas.sela.map((p, i) => (
-        <Cinta key={`s${i}`} pontos={p} />
+        <Cinta key={`s${i}`} pontos={p} espuma={cintas.funda ? undefined : ESPUMA} />
       ))}
-      {!soCintas && cintas.anel && <Cinta pontos={cintas.anel} fechada />}
+      {cintas.barriga && <Cinta pontos={cintas.barriga} espuma={ESPUMA} />}
+      {cintas.conector && <Cinta pontos={cintas.conector} />}
+      {cintas.funda && <Funda {...cintas.funda} />}
+      {!soCintas && cintas.estribos.map((e, i) => (
+        <group key={`e${i}`}>
+          <Cinta pontos={e.alca} fechada />
+          <Cinta pontos={e.cordao} />
+        </group>
+      ))}
+      {!soCintas && cintas.anel && <Cinta pontos={cintas.anel} fechada espuma={tipo === 'traseira' ? ESPUMA_PEITO : undefined} />}
       {!soCintas && cintas.ligas.map((p, i) => (
         <Cinta key={`l${i}`} pontos={p} />
       ))}
@@ -264,6 +358,7 @@ interface Props {
   folga?: number // margem do enquadramento (1 = justo, <1 sangra)
   inicial?: Vista
   guia?: GuiaVista
+  fixacao?: Fixacao
 }
 
 const DIRS: Record<Vista, V3> = { iso: [-0.9, -1.1, 0.75], tras: [0.55, -1, 0.32], lado: [0, -1, 0.0001], frente: [-1, 0, 0.0001], topo: [0.0001, -0.01, 1] }
@@ -298,7 +393,7 @@ function Camera({ caixa, folga, inicial, ctl, onOlhar }: { caixa: Box3; folga: n
 }
 
 export const Vista3D = forwardRef<Vista3DHandle, Props>(function Vista3D(
-  { design: d, meshes, tuboD, eixoD = 8, tipo, cotas = false, explodir = 0, cao, destaque, andar = false, controles = true, girar = false, ativo = true, folga = 1.15, inicial = 'iso', guia },
+  { design: d, meshes, tuboD, eixoD = 8, tipo, cotas = false, explodir = 0, cao, destaque, andar = false, controles = true, girar = false, ativo = true, folga = 1.15, inicial = 'iso', guia, fixacao = FIXACAO_PADRAO },
   ref,
 ) {
   const ctl = useRef<OrbitControlsImpl>(null)
@@ -385,7 +480,7 @@ export const Vista3D = forwardRef<Vista3DHandle, Props>(function Vista3D(
       {guia?.ferragem && d.rodas.filter((r) => guia.estado.has(r.id)).map((r) => <Ferragem key={r.id} roda={r} eixoD={eixoD} chave={guia.chave} />)}
       {cao && (
         <Suspense fallback={null}>
-          <CaoNoQuadro med={cao} d={d} tipo={tipo} andar={anima && andar} onCorpo={setCorpo} soCintas={guia?.soCintas} />
+          <CaoNoQuadro fixacao={fixacao} med={cao} d={d} tipo={tipo} andar={anima && andar} onCorpo={setCorpo} soCintas={guia?.soCintas} />
         </Suspense>
       )}
       {cotas && (

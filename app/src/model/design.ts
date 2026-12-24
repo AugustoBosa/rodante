@@ -18,6 +18,7 @@ import {
   TOMBAMENTO_MIN_GRAUS,
   tuboMinimo,
 } from './defaults'
+import { fixacaoDe } from './fixacao'
 import { conexaoDe, medidaPvc, specsPvc } from './conexoesPvc'
 import { RACAS, nomeRaca } from '../data/racas'
 import { formatoNumero, tr } from '../i18n'
@@ -140,6 +141,7 @@ export function textoEstabilidade({ estabilidade: e }: Design): string {
 export function computeDesign(p: Projeto): Design {
   const { medidas: md, materiais: m, ajustes: aj, cao } = p
   const alertas: Alerta[] = []
+  const fix = fixacaoDe(p)
   const imp = { tuboD: m.tuboD, folga: aj.folgaImpressao, parede: aj.paredeConexao, profundidade: aj.profundidade, parafusoD: m.parafusoD }
   // conexões de loja: todas (comprada) ou só tês e joelhos (mista)
   const medida = medidaPvc(m)
@@ -240,6 +242,13 @@ export function computeDesign(p: Projeto): Design {
   const interno = temDiagonal ? span + aD : a90 // até onde vão as peças do eixo, para dentro
   const semLugarClip = interno + G + cl + G > espaco
 
+  // livre: distâncias do eixo onde o centro do clip da barriga cabe; se der, 40 mm mais longe da cinta vizinha
+  const livre = [interno + G + cl + G + cl / 2, espaco - Gp - cl / 2]
+  const s0 = eixos[0].s
+  const meioTronco = p.tipo === 'traseira' ? xCao - L / 2 : xCao + L / 2
+  const cabeBarriga = livre[0] <= livre[1]
+  const xBarriga = fix.barriga && cabeBarriga ? xEixo + s0 * Math.min(Math.max(s0 * (meioTronco - xEixo), livre[0] + 40), livre[1]) : null
+
   const tubos: Tubo[] = []
   const juntas: Junta[] = []
   const curtos: string[] = []
@@ -301,6 +310,8 @@ export function computeDesign(p: Projeto): Design {
       // e no meio do trecho livre entre o eixo e a ponta (para fora)
       const ponta = e.s === -1 ? xFim : 0
       const aPonta = alcance(e.s === -1 ? pontaTras : pontaFrente)
+      // cinta de barriga: no meio do tronco, no trecho livre entre o clip de dentro e a ponta oposta
+      if (xBarriga !== null) juntas.push(juntaClip(`${l}-clip-barriga`, xBarriga, y))
       juntas.push(juntaClip(`${l}-clip-${n}-i`, e.x + e.s * (interno + G + cl / 2), y), juntaClip(`${l}-clip-${n}-x`, (e.x - e.s * a90 + ponta + e.s * aPonta) / 2, y))
     }
     if (anti) {
@@ -330,6 +341,8 @@ export function computeDesign(p: Projeto): Design {
         'Frame too low for the 45° brace: it is left out and the frame is less rigid. A smaller wheel (now Ø {rodaD} mm) brings the brace back.', { rodaD: m.rodaD },
       ),
     })
+  if (fix.barriga && !cabeBarriga)
+    alertas.push({ nivel: 'aviso', texto: tr('A cinta de barriga não cabe neste trilho: ele é curto demais entre as peças. O projeto saiu sem ela.', 'The belly strap does not fit on this rail: it is too short between the parts. The design leaves it out.') })
   // Tombamento lateral: vira quando o centro de gravidade passa da linha de apoio das rodas.
   const alturaCG = Math.max(H, ((md.alturaCostasCm + pernaBase) / 2) * 10) // meio do tronco
   const graus = (y: number) => (Math.atan(y / alturaCG) * 180) / Math.PI
@@ -376,7 +389,9 @@ export function computeDesign(p: Projeto): Design {
     alertas.push({ nivel: 'aviso', texto: tr('Altura das costas fora do comum para {nomeRaca} ({alturaCm0}–{alturaCm1} cm). Confira a medida.', 'Unusual back height for {nomeRaca} ({alturaCm0}–{alturaCm1} cm). Check the measurement.', { nomeRaca: nomeRaca(raca), alturaCm0: raca.alturaCm[0], alturaCm1: raca.alturaCm[1] }) })
   alertas.push(
     { nivel: 'info', texto: tr('Avaliação de veterinário ou fisioterapeuta é obrigatória antes do uso.', 'A vet or physiotherapist assessment is required before use.') },
-    { nivel: 'info', texto: tr('Comece com o quadro mais baixo: {v} devem tocar o chão. Ajuste aos poucos.', 'Start with the frame low: {v} must touch the ground. Adjust gradually.', { v: PATAS[p.tipo] }) },
+    fix.estribos && p.tipo === 'traseira'
+      ? { nivel: 'info', texto: tr('Com estribos, as patas de trás ficam suspensas. Se o cão ainda mexe as pernas, pergunte ao veterinário antes de usar.', 'With stirrups, the hind paws hang clear of the ground. If the dog still moves its legs, ask the vet before using them.') }
+      : { nivel: 'info', texto: tr('Comece com o quadro mais baixo: {v} devem tocar o chão. Ajuste aos poucos.', 'Start with the frame low: {v} must touch the ground. Adjust gradually.', { v: PATAS[fix.estribos ? 'dianteira' : p.tipo] }) },
     { nivel: 'info', texto: tr('Use porca autotravante no eixo e nos parafusos. Não use trava química: ela pode trincar o plástico das conexões. Inspecione toda semana.', 'Use lock nuts on the axle and bolts. Do not use threadlocker: it can crack the plastic connectors. Inspect every week.') },
     { nivel: 'info', texto: tr('Primeiros usos curtos (5–10 min) e sempre supervisionados.', 'Keep first sessions short (5–10 min) and always supervised.') },
   )

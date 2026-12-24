@@ -1,6 +1,7 @@
 import { strToU8, zipSync } from 'fflate'
 import type { Design, PecaLista, Projeto } from './model/types'
 import { bom, conexoesLoja, cortes, csv } from './model/bom'
+import { checklist } from './model/fixacao'
 import { passos } from './model/passos'
 import { textoEstabilidade, TIPOS } from './model/design'
 import { dataHoraLocal, idioma, tr } from './i18n'
@@ -80,6 +81,9 @@ function leiaMe(p: Projeto, d: Design): string {
     ...(d.compradas.length ? [tr('CONEXÕES PARA COMPRAR', 'FITTINGS TO BUY'), ...conexoesLoja(d).map((pc) => `  ${pc.nome} ×${pc.qtd}`), ''] : []),
     tr('MONTAGEM', 'ASSEMBLY'),
     ...passos(p, d).flatMap((x, i) => [`  ${i + 1}. ${x.titulo}: ${x.texto}`, ...(x.alerta ? [`     ! ${x.alerta}`] : [])]),
+    '',
+    tr('AJUSTE E PELE', 'FIT AND SKIN'),
+    ...checklist(p).flatMap((g) => [`  ${g.titulo}`, ...g.itens.map((x) => `   [ ] ${x.texto}`)]),
     '',
     tr(
       'Arquivos: stl/ (para imprimir), step/ (para CAD, inclui o conjunto montado), {bom}, {cortes}, projeto.json (reabra em "Meus projetos" > Importar).',

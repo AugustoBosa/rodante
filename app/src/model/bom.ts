@@ -1,6 +1,7 @@
 import type { Design, Projeto } from './types'
 import { raioExterno } from './design'
 import { conexaoDe, medidaPvc } from './conexoesPvc'
+import { ALMOFADAS, almofadas, fixacaoDe } from './fixacao'
 import { formatoNumero, separadorCsv, tr } from '../i18n'
 
 export interface LinhaBom {
@@ -105,26 +106,38 @@ export function bom(p: Projeto, d: Design): LinhaBom[] {
       { item: tr('Porca autotravante', 'Lock nut'), especificacao: `M${m.parafusoD}`, qtd: encaixes, un, obs: '' },
     )
   const c = cintas(p, d)
+  const f = fixacaoDe(p)
   linhas.push(
     {
       item: tr('Fita de nylon', 'Nylon webbing'),
       especificacao: '25 mm',
       qtd: c.fitaM,
       un: 'm',
-      obs: tr(
-        '{sela} cinta(s) de sela de ~{selaCm} cm{extra}, com 10% de sobra (estimativa)',
-        '{sela} saddle strap(s) of ~{selaCm} cm{extra}, with 10% spare (estimate)',
-        {
-          sela: c.sela,
-          selaCm: Math.round(c.selaMm / 10),
-          extra: c.ligacoes
-            ? tr(' + {n} ligação(ões) ao arnês de ~{cm} cm', ' + {n} harness link(s) of ~{cm} cm', { n: c.ligacoes, cm: Math.round(c.ligacaoMm / 10) })
-            : '',
-        },
-      ),
+      obs: tr('{lista}, com 10% de sobra (estimativa)', '{lista}, with 10% spare (estimate)', {
+        lista: [
+          tr('{n} cinta(s) de sela de ~{cm} cm', '{n} saddle strap(s) of ~{cm} cm', { n: c.sela, cm: Math.round(c.selaMm / 10) }),
+          c.barriga && tr('1 cinta de barriga de ~{cm} cm', '1 belly strap of ~{cm} cm', { cm: Math.round(c.barrigaMm / 10) }),
+          c.ligacoes && tr('{n} ligação(ões) ao arnês de ~{cm} cm', '{n} harness link(s) of ~{cm} cm', { n: c.ligacoes, cm: Math.round(c.ligacaoMm / 10) }),
+        ].filter(Boolean).join(' + '),
+      }),
     },
-    { item: tr('Velcro (ou fivela) para a cinta', 'Velcro (or buckle) for the strap'), especificacao: tr('25 mm, ~10 cm por cinta', '25 mm, ~10 cm per strap'), qtd: c.sela + c.ligacoes, un, obs: tr('Fecha cada cinta e permite ajustar', 'Closes each strap and allows adjusting') },
-    { item: tr('Espuma ou neoprene', 'Foam or neoprene'), especificacao: tr('5 mm, para forrar a sela', '5 mm, to pad the saddle'), qtd: 1, un, obs: '~30 × 20 cm' },
+    { item: tr('Velcro (ou fivela) para a cinta', 'Velcro (or buckle) for the strap'), especificacao: tr('25 mm, ~10 cm por cinta', '25 mm, ~10 cm per strap'), qtd: c.velcros, un, obs: tr('Fecha cada cinta e permite ajustar', 'Closes each strap and allows adjusting') },
+    ...(f.apoio === 'funda'
+      ? [{ item: tr('Tecido da funda', 'Sling fabric'), especificacao: tr('Nylon ou lona resistente, ~{a} × {b} cm', 'Sturdy nylon or canvas, ~{a} × {b} cm', { a: c.funda[0], b: c.funda[1] }), qtd: 1, un, obs: tr('Costura dupla nas fitas; bainha nos furos das pernas', 'Double-stitched to the straps; hemmed leg holes') }]
+      : []),
+    ...(f.estribos
+      ? [
+          { item: tr('Cordão dos estribos', 'Stirrup cord'), especificacao: tr('~4 mm, com trava de cordão, ~{cm} cm cada', '~4 mm, with a cord lock, ~{cm} cm each', { cm: Math.round(c.estriboMm / 10) }), qtd: 2, un, obs: tr('Sempre os dois: um só desequilibra o cão', 'Always both: a single one throws the dog off balance') },
+          { item: tr('Tubo macio para os estribos', 'Soft tubing for the stirrups'), especificacao: tr('Silicone ou espuma, ~15 cm cada', 'Silicone or foam, ~15 cm each'), qtd: 2, un, obs: tr('Envolve a perna acima do jarrete', 'Goes around the leg above the hock') },
+        ]
+      : []),
+    {
+      item: ALMOFADAS.find((a) => a.id === f.almofada)!.nome,
+      especificacao: almofadas(p, d).map((a) => `${a.ponto} ${a.qtd}× ${a.comp} × ${a.larg} cm`).join(', '),
+      qtd: 1,
+      un,
+      obs: tr('Um pedaço por ponto de contato (tamanhos estimados)', 'One piece per contact point (estimated sizes)'),
+    },
     p.tipo === 'traseira'
       ? { item: tr('Peitoral (arnês)', 'Chest harness'), especificacao: tr('para cão de {pesoKg} kg', 'for a {pesoKg} kg dog', { pesoKg: p.cao.pesoKg }), qtd: 1, un, obs: tr('Comercial; prende nas ponteiras', 'Off the shelf; ties to the end caps') }
       : p.tipo === 'dianteira'
@@ -136,6 +149,7 @@ export function bom(p: Projeto, d: Design): LinhaBom[] {
 
 // ponytail: comprimentos de cinta estimados pela geometria; conferir na montagem real
 const VOLTA_CLIP_MM = 80 // fita que dá a volta no clip e sobrepõe no velcro, de cada lado
+const CONECTOR_MM = 200 // liga os dois anéis de perna
 const LIGACAO_MM = 250 // ponteira → argola do arnês, com sobra para ajuste
 
 export const REFORCO_MM = 60 // tarugo dentro da perna, dos dois lados do eixo
@@ -150,17 +164,37 @@ export const arruelasPorRoda = (p: Projeto) => (conexaoDe(p.materiais) === 'comp
 export const parafusosTrava = (p: Projeto, d: Design) =>
   d.pecas.reduce((s, pc) => s + pc.qtd * encaixesPorPeca(pc.spec.tipo), 0) + (medidaPvc(p.materiais) && p.antitombo && p.tipo === 'traseira' ? 2 : 0)
 
-/** Cintas de fita: uma por par de clips (passa sob o corpo) e uma por ponteira (liga ao arnês). */
+/** Fitas: uma por par de clips (passa sob o corpo) ou, nos anéis, uma por perna; e uma por ponteira (liga ao arnês). */
 export function cintas(p: Projeto, d: Design) {
-  const sela = d.juntas.filter((j) => j.spec.tipo === 'clipSela').length / 2
+  const f = fixacaoDe(p)
+  const clips = d.juntas.filter((j) => j.spec.tipo === 'clipSela')
+  const barriga = clips.some((j) => j.id.endsWith('barriga'))
+  const sela = clips.length / 2 - (barriga ? 1 : 0)
   const ligacoes = d.juntas.filter((j) => j.spec.tipo === 'ponteira').length
   const corpo = p.medidas.larguraCm * 10
   // de um trilho ao outro por baixo da barriga: ~1,6× a largura do corpo, mais a folga dos dois lados
   // sem clip, a fita ainda dá a volta no tubo
   const volta = VOLTA_CLIP_MM + (conexaoDe(p.materiais) === 'comprada' ? Math.ceil(Math.PI * p.materiais.tuboD) : 0)
-  const selaMm = Math.round(corpo * 1.6 + 2 * p.ajustes.folgaLateralCm * 10 + 2 * volta)
-  const fitaM = Math.ceil(((sela * selaMm + ligacoes * LIGACAO_MM) * PERDA_CORTE) / 100) / 10
-  return { sela, selaMm, ligacoes, ligacaoMm: LIGACAO_MM, fitaM }
+  const sob = corpo * 1.6 + 2 * p.ajustes.folgaLateralCm * 10
+  const barrigaMm = Math.round(sob + 2 * volta)
+  // anel: do clip da frente ao de trás do mesmo lado, passando por dentro da coxa, no meio do corpo
+  const xs = clips.filter((j) => j.pos[1] < 0 && !j.id.endsWith('barriga')).map((j) => j.pos[0])
+  const anel = xs.reduce((s, x) => s + Math.hypot(x - d.xCao, Math.abs(clips[0].pos[1])), 0) * 1.15
+  const selaMm = f.apoio === 'aneis' ? Math.round(anel + 2 * volta) : barrigaMm
+  const conector = f.apoio === 'aneis' ? 1 : 0 // tira que liga os dois anéis
+  const fitaM = Math.ceil(((sela * selaMm + (barriga ? barrigaMm : 0) + conector * CONECTOR_MM + ligacoes * LIGACAO_MM) * PERDA_CORTE) / 100) / 10
+  return {
+    sela,
+    selaMm,
+    barriga,
+    barrigaMm,
+    ligacoes,
+    ligacaoMm: LIGACAO_MM,
+    fitaM,
+    velcros: sela + (barriga ? 1 : 0) + conector + ligacoes,
+    funda: [Math.round((Math.max(...xs) - Math.min(...xs)) / 10) + 6, Math.round(sob / 10) + 6] as const, // cm, com bainha
+    estriboMm: Math.round(d.cotas.alturaTrilho * 0.7 + 250), // do trilho até acima do jarrete, volta na perna e nó
+  }
 }
 
 /** Itens comprados (sem tubo e sem conexões): para contar à parte. */

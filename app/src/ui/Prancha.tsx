@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Box, Dog, Download, Expand, Info, Link2, OctagonAlert, Printer, Ruler, SlidersHorizontal, TriangleAlert } from 'lucide-react'
 import { Carregando } from './Carregando'
 import { Campo } from './Campo'
+import { AjustePele } from './AjustePele'
 import { GuiaMontagem } from './GuiaMontagem'
 import { MiniPeca, Vista3D, type GuiaVista, type Vista, type Vista3DHandle } from './Vista3D'
 import { usePecas } from './usePecas'
@@ -10,20 +11,22 @@ import { cad } from '../cad/cliente'
 import { computeDesign, medidasDoTipo, pvcPeloPeso, specCupom, textoEstabilidade, TIPOS, validarCampo } from '../model/design'
 import { bom, conexoesLoja, cortes, csv } from '../model/bom'
 import { BITOLAS_PVC, comBitola, comConexao, comTubo, conexaoDe, CONEXOES } from '../model/conexoesPvc'
+import { ALMOFADAS, APOIOS, fixacaoDe } from '../model/fixacao'
 import { estadoNoPasso, passos as montarPassos } from '../model/passos'
 import { FOLGAS_CUPOM, LIMITES, PVC_PESO_LIMITE_KG } from '../model/defaults'
-import type { Ajustes, Design, Materiais, Medidas, Projeto, TipoCadeira } from '../model/types'
+import type { Ajustes, Design, Fixacao, Materiais, Medidas, Projeto, TipoCadeira } from '../model/types'
 import { RACAS, nomeRaca } from '../data/racas'
 import { formatoNumero, tr } from '../i18n'
 import { gravarProgresso, lerProgresso, obter, paraLink, salvar } from '../store'
 import { ARQ, baixar, DICA_IMPRESSAO, linhasCortes, nomeStl, pacoteZip, slug } from '../saidas'
 
-type Aba = 'bom' | 'cortes' | 'pecas' | 'montagem' | 'alertas'
+type Aba = 'bom' | 'cortes' | 'pecas' | 'montagem' | 'pele' | 'alertas'
 const ABAS: [Aba, string][] = [
   ['pecas', tr('Peças', 'Parts')],
   ['bom', tr('Materiais', 'Materials')],
   ['cortes', tr('Cortes', 'Cuts')],
   ['montagem', tr('Montagem', 'Assembly')],
+  ['pele', tr('Ajuste e pele', 'Fit and skin')],
   ['alertas', tr('Alertas', 'Alerts')],
 ]
 const VISTAS: Record<Vista, string> = { iso: '3D', tras: tr('Trás', 'Rear'), lado: tr('Lado', 'Side'), frente: tr('Frente', 'Front'), topo: tr('Topo', 'Top') }
@@ -104,6 +107,7 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
   const ultimo = useRef<Design | null>(null)
 
   const conexao = conexaoDe(p.materiais)
+  const fixacao = fixacaoDe(p)
   const ruins = invalidos(p)
   const d = useMemo(() => (ruins.length ? ultimo.current : computeDesign(p)), [p, ruins.length])
   if (d) ultimo.current = d
@@ -164,6 +168,8 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
   const setMed = (v: Partial<Medidas>) => setP((x) => ({ ...x, medidas: { ...x.medidas, ...v } }))
   const setMat = (v: Partial<Materiais>) => setP((x) => ({ ...x, materiais: { ...x.materiais, ...v } }))
   const setAj = (v: Partial<Ajustes>) => setP((x) => ({ ...x, ajustes: { ...x.ajustes, ...v } }))
+
+  const setFix = (v: Partial<Fixacao>) => setP((x) => ({ ...x, fixacao: { ...fixacaoDe(x), ...x.fixacao, ...v } }))
 
   function teclaAbas(e: KeyboardEvent) {
     const i = ABAS.findIndex(([k]) => k === aba)
@@ -304,6 +310,52 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
             )}
             {d && <p className="estabilidade" role="status">{textoEstabilidade(d)}</p>}
           </fieldset>
+          <fieldset>
+            <legend>{tr('Fixação e almofadas', 'Straps and padding')}</legend>
+            <p className="ajuda">{tr('Quem indica é o veterinário. Aqui está o caso comum de cada uma.', 'The vet decides. Here is the common case for each one.')}</p>
+            {p.tipo === 'traseira' && (
+              <div className="campo">
+                <label htmlFor="p-apoio">{tr('Apoio do quadril', 'Hip support')}</label>
+                <div className="entrada">
+                  <select id="p-apoio" value={fixacao.apoio} onChange={(e) => setFix({ apoio: e.target.value as Fixacao['apoio'] })} aria-describedby="p-apoio-ajuda">
+                    {APOIOS.map((x) => (
+                      <option key={x.id} value={x.id}>{x.nome}</option>
+                    ))}
+                  </select>
+                </div>
+                <p className="ajuda" id="p-apoio-ajuda">{APOIOS.find((x) => x.id === fixacao.apoio)!.desc}</p>
+              </div>
+            )}
+            {p.tipo !== 'quatro' && (
+              <label className="marcar">
+                <input type="checkbox" checked={fixacao.barriga} onChange={(e) => setFix({ barriga: e.target.checked })} />
+                <span>
+                  {tr('Cinta de barriga', 'Belly strap')}
+                  <small>{tr('Para coluna que cede para baixo, cão acima do peso ou com problema de disco.', 'For a sagging spine, an overweight dog or disc problems.')}</small>
+                </span>
+              </label>
+            )}
+            {p.tipo !== 'dianteira' && (
+              <label className="marcar">
+                <input type="checkbox" checked={fixacao.estribos} onChange={(e) => setFix({ estribos: e.target.checked })} />
+                <span>
+                  {tr('Estribos nas patas de trás', 'Hind paw stirrups')}
+                  <small>{tr('Para pata que arrasta ou dobra para baixo. Sempre os dois.', 'For paws that drag or knuckle under. Always both.')}</small>
+                </span>
+              </label>
+            )}
+            <div className="campo">
+              <label htmlFor="p-almofada">{tr('Almofada', 'Padding')}</label>
+              <div className="entrada">
+                <select id="p-almofada" value={fixacao.almofada} onChange={(e) => setFix({ almofada: e.target.value as Fixacao['almofada'] })} aria-describedby="p-almofada-ajuda">
+                  {ALMOFADAS.map((x) => (
+                    <option key={x.id} value={x.id}>{x.nome}</option>
+                  ))}
+                </select>
+              </div>
+              <p className="ajuda" id="p-almofada-ajuda">{ALMOFADAS.find((x) => x.id === fixacao.almofada)!.desc}</p>
+            </div>
+          </fieldset>
           {modo === 'avancado' && (
             <fieldset>
               <legend>{tr('Ajustes finos', 'Fine tuning')}</legend>
@@ -335,6 +387,7 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
             cao={(passo ? passo.cintas : verCao && !explodir) ? p.medidas : null}
             destaque={destaque}
             guia={guia}
+            fixacao={fixacao}
           />
         )}
         <div className="vista-controles" role="toolbar" aria-label={tr('Controles da vista', 'View controls')}>
@@ -549,6 +602,10 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
                 onFeito={(id, feito) => setProgresso((g) => ({ ...g, feitos: [...g.feitos.filter((x) => x !== id), ...(feito ? [id] : [])] }))}
                 onRepetir={() => setRepeticao((n) => n + 1)}
               />
+            </div>
+
+            <div className="aba" role="tabpanel" id="painel-pele" aria-labelledby="aba-pele" hidden={aba !== 'pele'}>
+              <AjustePele p={p} feitos={progresso.ajuste} onMudar={(ajuste) => setProgresso((g) => ({ ...g, ajuste }))} />
             </div>
 
             <div className="aba" role="tabpanel" id="painel-alertas" aria-labelledby="aba-alertas" hidden={aba !== 'alertas'}>

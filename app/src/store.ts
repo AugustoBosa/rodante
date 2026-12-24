@@ -2,6 +2,7 @@
 import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate'
 import type { Projeto } from './model/types'
 import { AJUSTES_PADRAO, MATERIAIS_PADRAO } from './model/defaults'
+import { ALMOFADAS, APOIOS, FIXACAO_PADRAO } from './model/fixacao'
 import { tr } from './i18n'
 
 const CHAVE = 'rodante.projetos'
@@ -63,10 +64,12 @@ export function importar(dados: unknown): number {
 export interface Progresso {
   passo: string
   feitos: string[]
+  ajuste: string[] // itens marcados na aba Ajuste e pele
 }
 export function lerProgresso(id: string): Progresso {
   const g = ler<Partial<Progresso> | null>(GUIA + id, null)
-  return { passo: typeof g?.passo === 'string' ? g.passo : '', feitos: Array.isArray(g?.feitos) ? g.feitos.filter((x) => typeof x === 'string') : [] }
+  const textos = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [])
+  return { passo: typeof g?.passo === 'string' ? g.passo : '', feitos: textos(g?.feitos), ajuste: textos(g?.ajuste) }
 }
 export const gravarProgresso = (id: string, g: Progresso) => gravar(GUIA + id, g)
 
@@ -118,6 +121,7 @@ export function validarProjeto(x: unknown): Projeto | null {
   }
   const pesoKg = num(cao.pesoKg)
   if (pesoKg === undefined || Object.values(medidas).some((v) => v === undefined)) return null
+  const fx = obj(o.fixacao)
   const m = MATERIAIS_PADRAO
   const a = AJUSTES_PADRAO
   return {
@@ -153,5 +157,13 @@ export function validarProjeto(x: unknown): Projeto | null {
     },
     avisoVet: o.avisoVet === true,
     ...(o.antitombo === true && { antitombo: true }),
+    ...(fx && {
+      fixacao: {
+        apoio: APOIOS.find((x) => x.id === fx.apoio)?.id ?? FIXACAO_PADRAO.apoio,
+        barriga: fx.barriga === true,
+        estribos: fx.estribos === true,
+        almofada: ALMOFADAS.find((x) => x.id === fx.almofada)?.id ?? FIXACAO_PADRAO.almofada,
+      },
+    }),
   }
 }
