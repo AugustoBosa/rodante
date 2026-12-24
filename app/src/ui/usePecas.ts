@@ -16,7 +16,16 @@ export function usePecas(d: Design | null, ligar = true) {
     cad
       .iniciar(proxy((f: number) => setCarga(f)))
       .then(() => setCarga(1))
-      .catch((e) => setErro(String(e)))
+      .catch((e) =>
+        setErro(
+          navigator.onLine
+            ? String(e)
+            : tr(
+                'Sem internet, e o motor de desenho ainda não foi baixado neste aparelho. Conecte uma vez e recarregue a página.',
+                'No internet, and the drawing engine is not on this device yet. Connect once and reload the page.',
+              ),
+        ),
+      )
   }, [ligar])
 
   const chaves = d ? [...d.pecas, ...d.compradas].map((pc) => pc.chave).join('|') : ''

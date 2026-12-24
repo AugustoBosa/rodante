@@ -31,7 +31,7 @@ npm run build    # builds app/dist (static site)
 
 Live at **https://augustobosa.github.io/rodante/**. GitHub Pages serves the `gh-pages` branch, which holds only the compiled `app/dist`.
 
-- Automatic: `.github/workflows/deploy.yml` tests, builds and updates `gh-pages` on every push to `master`.
+- Automatic: `.github/workflows/pages.yml` tests, builds and updates `gh-pages` on every push to `master`.
 - Manual, if Actions is down: run `npm run build` in `app/` and push the contents of `app/dist` (plus a `.nojekyll`) to the `gh-pages` branch.
 
 ## Structure

@@ -31,7 +31,7 @@ npm run build    # gera app/dist (site estático)
 
 No ar em **https://augustobosa.github.io/rodante/**. O GitHub Pages publica a branch `gh-pages`, que contém só o `app/dist` compilado.
 
-- Automático: `.github/workflows/deploy.yml` testa, compila e atualiza a `gh-pages` a cada push em `master`.
+- Automático: `.github/workflows/pages.yml` testa, compila e atualiza a `gh-pages` a cada push em `master`.
 - Manual, se o Actions estiver fora: rode `npm run build` em `app/` e envie o conteúdo de `app/dist` (mais um `.nojekyll`) para a branch `gh-pages`.
 
 ## Estrutura

@@ -1,0 +1,31 @@
+// Service worker: o app abre sem internet depois da primeira visita.
+// vite.config.ts troca VERSAO e ARQUIVOS no build. O motor CAD (WASM, 23 MB) fica fora: src/cad/worker.ts guarda depois do 1º uso.
+const PREFIXO = 'rodante-app-' // o domínio github.io é dividido com outros projetos: só mexer no que é nosso
+const NOME = PREFIXO + '__VERSAO__'
+const ARQUIVOS = ['__ARQUIVOS__']
+const PAGINA = './index.html'
+
+self.addEventListener('install', (e) => {
+  // no-cache: confere com o servidor, para não guardar um index.html antigo
+  e.waitUntil(caches.open(NOME).then((c) => c.addAll(ARQUIVOS.map((a) => new Request(a, { cache: 'no-cache' })))))
+})
+
+// Sem skipWaiting: aba aberta na versão antiga continua com os arquivos dela até fechar.
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches
+      .keys()
+      .then((ks) => Promise.all(ks.filter((k) => k.startsWith(PREFIXO) && k !== NOME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  )
+})
+
+const guardado = (pedido) => caches.open(NOME).then((c) => c.match(pedido, { ignoreVary: true }))
+
+self.addEventListener('fetch', (e) => {
+  const { request: r } = e
+  if (r.method !== 'GET' || !r.url.startsWith(self.registration.scope)) return
+  // Página: rede primeiro, para a versão nova chegar logo. Resto: cópia guardada primeiro.
+  if (r.mode === 'navigate') e.respondWith(fetch(r).catch(async () => (await guardado(PAGINA)) ?? Response.error()))
+  else e.respondWith(guardado(r).then((c) => c ?? fetch(r)))
+})

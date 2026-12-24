@@ -562,5 +562,6 @@ const catalogo: Record<string, string> = {
   "Hind paw stirrups": "Étriers pour les pattes arrière",
   "For paws that drag or knuckle under. Always both.": "Pour des pattes qui traînent ou se replient. Toujours les deux.",
   "Padding": "Rembourrage",
+  "No internet, and the drawing engine is not on this device yet. Connect once and reload the page.": "Pas d'internet, et le moteur de dessin n'est pas encore sur cet appareil. Connectez-vous une fois et rechargez la page.",
 }
 export default catalogo

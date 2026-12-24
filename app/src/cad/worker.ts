@@ -11,10 +11,31 @@ const TAMANHO_WASM = 22.9e6
 
 let pronto: Promise<void> | null = null
 
+const GUARDADO = 'rodante-motor'
+
+/** Guarda o motor para abrir sem internet e apaga o de versões antigas. Falta de espaço ou modo privado: segue sem guardar. */
+async function guardar(bin: Uint8Array<ArrayBuffer>) {
+  try {
+    const c = await caches.open(GUARDADO)
+    for (const k of await c.keys()) await c.delete(k)
+    await c.put(wasmUrl, new Response(bin, { headers: { 'content-type': 'application/wasm', 'content-length': String(bin.length) } }))
+  } catch {
+    /* só perde o uso sem internet */
+  }
+}
+const doCache = async () => {
+  try {
+    return await (await caches.open(GUARDADO)).match(wasmUrl)
+  } catch {
+    return undefined
+  }
+}
+
 /** Baixa o WASM em partes para informar o progresso (0–1) e inicializa o OpenCascade uma vez. */
 function carregar(aoProgresso?: (fracao: number) => void): Promise<void> {
   pronto ??= (async () => {
-    const r = await fetch(wasmUrl)
+    const salvo = import.meta.env.PROD ? await doCache() : undefined
+    const r = salvo ?? (await fetch(wasmUrl))
     if (!r.ok || !r.body) throw new Error(`Falha ao baixar o motor de desenho (HTTP ${r.status})`)
     const semCompressao = !r.headers.get('content-encoding')
     const total = (semCompressao && Number(r.headers.get('content-length'))) || TAMANHO_WASM
@@ -36,7 +57,17 @@ function carregar(aoProgresso?: (fracao: number) => void): Promise<void> {
       bin.set(p, o)
       o += p.length
     }
-    setOC(await init({ wasmBinary: bin }))
+    // esta versão da biblioteca ignora wasmBinary e baixaria o arquivo de novo; instantiateWasm usa o que já temos
+    const modulo = await WebAssembly.compile(bin)
+    setOC(
+      await init({
+        instantiateWasm: (imports: WebAssembly.Imports, pronta: (i: WebAssembly.Instance) => void) => {
+          void WebAssembly.instantiate(modulo, imports).then(pronta)
+          return {}
+        },
+      } as object),
+    )
+    if (import.meta.env.PROD && !salvo) void guardar(bin)
     aoProgresso?.(1)
   })()
   return pronto
