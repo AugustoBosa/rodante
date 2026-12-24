@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest'
-import { alcance, comprimentoClip, computeDesign, pvcPeloPeso, recuo } from './design'
+import { alcance, comprimentoClip, computeDesign, pvcPeloPeso, raioExterno, recuo } from './design'
 import { bom, cintas, comprados, cortes, csv } from './bom'
-import { AJUSTES_PADRAO, FITA_L, GARUPA_FRACAO, MATERIAIS_PADRAO, PEITO_FRACAO, SEGMENTO_MIN_MM } from './defaults'
+import { validarProjeto } from '../store'
+import { AJUSTES_PADRAO, ANTITOMBO, FITA_L, GARUPA_FRACAO, MATERIAIS_PADRAO, PEITO_FRACAO, SEGMENTO_MIN_MM } from './defaults'
 import type { Projeto } from './types'
 
 const projeto = (over: { peso: number; raca: string; perna: number; comp: number; larg: number; costas: number }, mat = {}): Projeto => ({
@@ -21,6 +22,7 @@ const projeto = (over: { peso: number; raca: string; perna: number; comp: number
 const dachshund = projeto({ peso: 8, raca: 'dachshund', perna: 18, comp: 35, larg: 16, costas: 22 }, { tuboD: 12.7, rodaD: 100 })
 const srd = projeto({ peso: 20, raca: 'srd', perna: 35, comp: 50, larg: 24, costas: 48 })
 const labrador = projeto({ peso: 35, raca: 'labrador', perna: 45, comp: 65, larg: 32, costas: 58 }, { tuboD: 22.22, rodaD: 250 })
+const emPe = (p: Projeto): Projeto => ({ ...p, ajustes: { ...p.ajustes, cambagemGraus: 0 } })
 const erros = (p: Projeto) => computeDesign(p).alertas.filter((a) => a.nivel === 'erro')
 
 test('casos típicos montam sem erro e com cortes positivos', () => {
@@ -32,8 +34,8 @@ test('casos típicos montam sem erro e com cortes positivos', () => {
   }
 })
 
-test('altura do trilho = perna − ajuste; eixo = raio da roda', () => {
-  const d = computeDesign(srd)
+test('altura do trilho = perna − ajuste; eixo em pé = raio da roda', () => {
+  const d = computeDesign(emPe(srd))
   expect(d.cotas.alturaTrilho).toBe((35 - AJUSTES_PADRAO.ajusteAlturaCm) * 10)
   expect(d.cotas.alturaEixo).toBe(75)
 })
@@ -64,7 +66,7 @@ test('folga lateral pequena vira aviso', () => {
 
 test('peças agrupadas: 2 tê90, 4 tê45, 2 cotovelos, 2 suportes, 2 ponteiras, 4 clips', () => {
   const qtd = Object.fromEntries(computeDesign(srd).pecas.map((p) => [p.nome, p.qtd]))
-  expect(qtd).toEqual({ 'Tê 90°': 2, 'Tê 45°': 4, 'Cotovelo 90°': 2, 'Suporte do eixo': 2, 'Ponteira com passador': 2, 'Clip da sela': 4 })
+  expect(qtd).toEqual({ 'Tê 90°': 2, 'Tê 45°': 4, 'Cotovelo 90°': 2, 'Suporte do eixo 5°': 2, 'Ponteira com passador': 2, 'Clip da sela': 4 })
 })
 
 test('cortes somam os tubos; BOM e CSV saem', () => {
@@ -96,7 +98,7 @@ test('quatro rodas: dois eixos, duas barras, sem ponteira, nivelado pela perna m
   expect(d.tubos).toHaveLength(24)
   for (const t of d.tubos) expect(t.comprimento).toBeGreaterThanOrEqual(20)
   const qtd = Object.fromEntries(d.pecas.map((pc) => [pc.nome, pc.qtd]))
-  expect(qtd).toEqual({ 'Tê 90°': 4, 'Tê 45°': 8, 'Cotovelo 90°': 4, 'Suporte do eixo': 4, 'Clip da sela': 8 })
+  expect(qtd).toEqual({ 'Tê 90°': 4, 'Tê 45°': 8, 'Cotovelo 90°': 4, 'Suporte do eixo 5°': 4, 'Clip da sela': 8 })
   expect(d.cotas.alturaTrilho).toBe((35 - AJUSTES_PADRAO.ajusteAlturaCm) * 10)
   const torto = computeDesign({ ...p, medidas: { ...p.medidas, alturaPernaDianteiraCm: 50 } })
   expect(torto.alertas.some((a) => a.texto.includes('muito diferentes'))).toBe(true)
@@ -164,4 +166,71 @@ test('PVC pelo peso: até 12 kg livre, até 15 kg com aviso, acima bloqueia', ()
   expect(comPvc(10).some((a) => a.texto.includes('PVC'))).toBe(false)
   expect(comPvc(14).some((a) => a.nivel === 'aviso' && a.texto.includes('PVC'))).toBe(true)
   expect(comPvc(20).some((a) => a.nivel === 'erro' && a.texto.includes('PVC'))).toBe(true)
+})
+
+test('rodas inclinadas: não tocam o quadro, encostam no chão e abrem a base', () => {
+  for (const base of [dachshund, srd, labrador])
+    for (const g of [0, 3, 5, 10]) {
+      const p = { ...base, ajustes: { ...base.ajustes, cambagemGraus: g } }
+      const d = computeDesign(p)
+      expect(erros(p), `${base.cao.raca} ${g}°`).toEqual([])
+      const r = d.rodas.find((x) => x.id === 'D-roda-0')!
+      const [c, s] = [Math.cos(r.giro), Math.sin(r.giro)]
+      const quadro = r.base[1] + raioExterno({ tuboD: p.materiais.tuboD, folga: p.ajustes.folgaImpressao, parede: p.ajustes.paredeConexao })
+      const topoDentro = r.pos[1] - (r.largura / 2) * c - (r.d / 2) * s
+      expect(topoDentro - quadro).toBeCloseTo(p.ajustes.espacadorRodaMm)
+      expect(r.pos[2] - (r.d / 2) * c).toBeCloseTo(0) // chão
+      // o centro da roda está no parafuso que sai do suporte
+      expect(r.base[1] + r.haste * c).toBeCloseTo(r.pos[1])
+      expect(r.base[2] + r.haste * s).toBeCloseTo(r.pos[2])
+      expect(d.estabilidade.ganhoMm > 0).toBe(g > 0)
+      const esq = d.rodas.find((x) => x.id === 'E-roda-0')!
+      expect([esq.pos[1], esq.giro]).toEqual([-r.pos[1], -r.giro])
+    }
+})
+
+test('projeto antigo (sem os campos novos) sai igual ao de antes', () => {
+  const { cambagemGraus: _a, avancoEixoCm: _b, espacadorRodaMm: _c, ...velhos } = AJUSTES_PADRAO
+  const p = validarProjeto({ ...srd, ajustes: velhos })!
+  const d = computeDesign(p)
+  expect(d.cotas).toEqual({ alturaTrilho: 330, comprimentoTrilho: 683, larguraInterna: 300, larguraTotal: 431, alturaEixo: 75 })
+  expect(cortes(d).map((c) => c.comprimento)).toEqual([347, 90, 160, 90, 93, 129, 302])
+})
+
+test('tombamento: conta à mão e aviso com a folga que resolve', () => {
+  // srd em pé: apoio = 150 + 12,725 (tubo) + 12,725 + 5 + 17,5 = 197,95; CG = (48 + 35) / 2 = 41,5 cm → 25,5°
+  const d = computeDesign(emPe(srd))
+  expect(d.estabilidade.tombamentoGraus).toBe(26)
+  expect(d.estabilidade.baseMm).toBe(396)
+  const aviso = d.alertas.find((a) => a.texto.includes('virar de lado'))!
+  const cm = Number(/lateral em ([\d,]+) cm/.exec(aviso.texto)![1].replace(',', '.'))
+  const largo = computeDesign({ ...emPe(srd), ajustes: { ...emPe(srd).ajustes, folgaLateralCm: 3 + cm } })
+  expect(largo.alertas.some((a) => a.texto.includes('virar de lado'))).toBe(false)
+})
+
+test('tombamento: quando nem a folga máxima resolve, não manda aumentar a folga', () => {
+  const estreito = computeDesign({ ...srd, medidas: { ...srd.medidas, larguraCm: 12, alturaCostasCm: 80 } })
+  expect(estreito.alertas.some((a) => a.texto.includes('piso plano'))).toBe(true)
+  expect(estreito.alertas.some((a) => a.texto.includes('Aumente a folga lateral'))).toBe(false)
+})
+
+test('eixo mais à frente tira peso das patas e não move o cão', () => {
+  for (const tipo of ['traseira', 'dianteira'] as const) {
+    const base: Projeto = { ...srd, tipo, medidas: { ...srd.medidas, alturaPernaDianteiraCm: 35 } }
+    const [a, b] = [0, 5].map((avancoEixoCm) => computeDesign({ ...base, ajustes: { ...base.ajustes, avancoEixoCm } }))
+    expect(Math.abs(b.rodas[0].pos[0] - b.xCao)).toBeCloseTo(50)
+    expect(a.rodas[0].pos[0]).toBeCloseTo(a.xCao)
+    expect(b.estabilidade.pesoPatasPct!).toBeLessThan(a.estabilidade.pesoPatasPct!)
+  }
+})
+
+test('anti-tombo: duas rodinhas acima do chão, só na traseira', () => {
+  const d = computeDesign({ ...srd, antitombo: true })
+  expect(erros({ ...srd, antitombo: true })).toEqual([])
+  const anti = d.rodas.filter((r) => r.id.includes('anti'))
+  expect(anti).toHaveLength(2)
+  for (const r of anti) expect(r.pos[2] - r.d / 2).toBeCloseTo(ANTITOMBO.vaoMm)
+  expect(bom(srd, d).find((l) => l.item === 'Roda')!.qtd).toBe(2)
+  expect(bom(srd, d).find((l) => l.item === 'Rodinha anti-tombo')!.qtd).toBe(2)
+  expect(computeDesign({ ...srd, tipo: 'quatro', antitombo: true }).rodas).toHaveLength(4)
 })

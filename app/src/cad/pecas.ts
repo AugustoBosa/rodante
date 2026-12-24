@@ -1,7 +1,7 @@
 // Peças impressas em Replicad. Medidas em mm. Recuos e raios vêm do modelo (model/design.ts)
 // para que os cortes de tubo e a geometria usem exatamente a mesma conta.
 import { makeBox, makeCylinder, makeSphere, type Shape3D } from 'replicad'
-import { comprimentoClip, raioExterno, raioInterno, recuo } from '../model/design'
+import { assentoInterno, comprimentoClip, raioExterno, raioInterno, recuo } from '../model/design'
 import type { SpecPeca } from '../model/types'
 import { FITA_L } from '../model/defaults'
 
@@ -34,14 +34,29 @@ function conector(s: SpecPeca, angulos: number[]): Shape3D {
   return peca
 }
 
-/** Eixo da roda no centro, ao longo de Y; encaixe do tubo para cima (+Z). Base plana para imprimir em pé. */
+/**
+ * Eixo da roda no centro, ao longo de Y; encaixe do tubo para cima (+Z). Base plana para imprimir em pé.
+ * Com cambagem, o furo sobe para +Y (lado da roda) e o bloco ganha duas faces perpendiculares a ele: a de fora
+ * chega até a arruela da roda (ressalto) e a de dentro assenta a cabeça do parafuso. As duas descem até a base.
+ */
 function suporteEixo(s: Extract<SpecPeca, { tipo: 'suporteEixo' }>): Shape3D {
   const ro = raioExterno(s)
   const hb = recuo(s)
-  const bloco = makeBox([-ro, -ro, -hb], [ro, ro, hb]).fuse(makeCylinder(ro, hb + s.profundidade, [0, 0, 0], [0, 0, 1]))
+  let bloco: Shape3D = makeBox([-ro, -ro, -hb], [ro, ro, hb]).fuse(makeCylinder(ro, hb + s.profundidade, [0, 0, 0], [0, 0, 1]))
+  const g = s.cambagem ?? 0
+  const [c, n] = [Math.cos((g * Math.PI) / 180), Math.sin((g * Math.PI) / 180)]
+  const li = assentoInterno(s)
+  const lf = s.ressalto ?? ro
+  if (g > 0) {
+    const inclinar = (f: Shape3D) => f.rotate(g, [0, 0, 0], [1, 0, 0])
+    const F = 4 * (lf + hb) // caixa de corte, maior que qualquer face
+    bloco = bloco
+      .fuse(makeBox([-hb, 0, -hb], [hb, lf * c + 2 * hb * n + 1, hb * c + lf * n]).cut(inclinar(makeBox([-F, lf, -F], [F, lf + F, F]))))
+      .fuse(makeBox([-hb, -(li * c + 2 * hb * n + 1), -hb], [hb, 0, hb * c]).cut(inclinar(makeBox([-F, -li - F, -F], [F, -li, F]))))
+  }
   return cortar(bloco, [
     makeCylinder(raioInterno(s), s.profundidade + 1, [0, 0, hb], [0, 0, 1]),
-    makeCylinder((s.eixoD + s.folga) / 2, 2 * ro + 2, [0, -ro - 1, 0], [0, 1, 0]),
+    makeCylinder((s.eixoD + s.folga) / 2, li + lf + 2, [0, -(li + 1) * c, -(li + 1) * n], [0, c, n]),
     furoParafuso(s, [0, 0, hb + s.profundidade / 2], [1, 0, 0], ro),
   ])
 }

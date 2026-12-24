@@ -25,12 +25,13 @@ export function Miniatura({ p, estado }: { p: Projeto; estado?: Map<string, Esta
       juntas: ve(inteiro.juntas).map((j) => ({ ...j, pos: anda(j.id, j.pos) })),
       rodas: ve(inteiro.rodas),
     }
-    const circulo = (c: V3, r: number) =>
+    const circulo = (c: V3, r: number, giro: number) =>
       Array.from({ length: 28 }, (_, i) => {
         const t = (i / 28) * 2 * Math.PI
-        return iso([c[0] + r * Math.cos(t), c[1], c[2] + r * Math.sin(t)])
+        const v = r * Math.sin(t)
+        return iso([c[0] + r * Math.cos(t), c[1] - v * Math.sin(giro), c[2] + v * Math.cos(giro)])
       })
-    const todos = [...d.rodas.flatMap((r) => circulo(r.pos, r.d / 2)), ...d.tubos.flatMap((t) => [iso(t.a), iso(t.b)]), ...(estado ? d.juntas.map((j) => iso(j.pos)) : [iso([0, 0, 0])])]
+    const todos = [...d.rodas.flatMap((r) => circulo(r.pos, r.d / 2, r.giro)), ...d.tubos.flatMap((t) => [iso(t.a), iso(t.b)]), ...(estado ? d.juntas.map((j) => iso(j.pos)) : [iso([0, 0, 0])])]
     const xs = todos.map((q) => q[0])
     const ys = todos.map((q) => q[1])
     const larg = Math.max(...xs) - Math.min(...xs)
@@ -44,8 +45,8 @@ export function Miniatura({ p, estado }: { p: Projeto; estado?: Map<string, Esta
         z: perto(r.pos),
         el: (
           <g key={`r${i}`}>
-            <polygon className="roda" points={pts(circulo(r.pos, r.d / 2))} strokeWidth={s * 0.4} />
-            <polygon className="cubo" points={pts(circulo(r.pos, r.d / 3.2))} strokeWidth={s * 0.3} />
+            <polygon className="roda" points={pts(circulo(r.pos, r.d / 2, r.giro))} strokeWidth={s * 0.4} />
+            <polygon className="cubo" points={pts(circulo(r.pos, r.d / 3.2, r.giro))} strokeWidth={s * 0.3} />
           </g>
         ),
       }),

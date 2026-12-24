@@ -42,7 +42,17 @@ export const AJUSTES_PADRAO: Ajustes = {
   folgaImpressao: 0.4, // calibrar com o cotovelo de teste (F1)
   paredeConexao: 3,
   profundidade: 30,
+  cambagemGraus: 5, // valor nosso: não achamos ângulo publicado para cães (humanos: 0–3° no uso diário)
+  avancoEixoCm: 0,
+  espacadorRodaMm: 5,
 }
+
+// ponytail: centro de gravidade estimado, sem pesar o cão nem a cadeira; trocar por medição se houver
+export const CG_COMPRIMENTO = 0.4 // do ombro ao quadril: ~60% do peso fica nas patas da frente
+export const TOMBAMENTO_MIN_GRAUS = 30 // menor valor do estudo de Fowler 2008 com três carrinhos de PVC (30–61°); só o resumo foi lido
+
+/** Rodinhas anti-tombo: pequenas e um pouco acima do chão, só encostam quando a frente cai. */
+export const ANTITOMBO = { rodaD: 50, rodaLargura: 20, vaoMm: 18 }
 
 export const MEDIDAS_VAZIAS: Medidas = { alturaPernaCm: 0, alturaPernaDianteiraCm: 0, comprimentoCm: 0, larguraCm: 0, alturaCostasCm: 0 }
 
@@ -66,6 +76,9 @@ export const LIMITES = {
   folgaImpressao: [0, 2],
   paredeConexao: [2, 8],
   profundidade: [15, 80],
+  cambagemGraus: [0, 10],
+  avancoEixoCm: [0, 10],
+  espacadorRodaMm: [3, 30],
 } as const satisfies Record<string, readonly [number, number]>
 
 export const FOLGAS_CUPOM = [0.2, 0.4, 0.6, 0.8] // mm no diâmetro, um anel cada (peça de teste)

@@ -1,7 +1,7 @@
 // Guia de montagem: cada passo diz que peças entram, de onde elas vêm e em que ordem.
 // TS puro: a tela (Vista3D), a impressão e o LEIA-ME usam a mesma lista.
 import type { Design, Projeto, V3 } from './types'
-import { FOLGAS_CUPOM } from './defaults'
+import { ANTITOMBO, FOLGAS_CUPOM } from './defaults'
 import { nomePeca } from './design'
 import { cintas } from './bom'
 import { formatoNumero, tr } from '../i18n'
@@ -33,7 +33,7 @@ const AFASTA_LADO = 150 // a lateral direita espera afastada até a barra entrar
 export function passos(p: Projeto, d: Design): Passo[] {
   const m = p.materiais
   const prof = p.ajustes.profundidade
-  const eixos = d.rodas.filter((r) => r.id.startsWith('E-')).map((r) => r.pos[0])
+  const eixos = d.rodas.filter((r) => r.id.startsWith('E-roda')).map((r) => r.pos[0])
   const temDiagonal = d.tubos.some((t) => t.id === 'E-diag-0')
   const meio = new Map<string, V3>([
     ...d.tubos.map((t) => [t.id, t.a.map((v, i) => (v + t.b[i]) / 2) as V3] as const),
@@ -50,13 +50,14 @@ export function passos(p: Projeto, d: Design): Passo[] {
     const antes = e > 0 ? entreEixos.map((id) => mv(id, [120, 0, 0])) : []
     const dx = e > 0 ? 140 : 0
     const ligar = e > 0 ? tr(' Antes, encaixe o trilho do meio no eixo da frente.', ' First, fit the middle rail into the front axle.') : ''
+    const lado = p.ajustes.cambagemGraus > 0 ? ' ' + tr('A parte comprida do suporte fica para fora: é ela que inclina a roda.', 'The long part of the mount faces outward: it is what tilts the wheel.') : ''
     const perna = (z: number) => [mv(`E-perna-${e}`, [dx, 0, -80 - z], 1), mv(`E-suporte-${e}`, [dx, 0, -160 - z], 2)]
     if (!temDiagonal)
       return [
         {
           id: `te-${e}`,
           titulo: tr('Perna do eixo{nome}', 'Axle leg{nome}', { nome }),
-          texto: tr('Encaixe a perna no tê 90° e o suporte do eixo na ponta de baixo.{ligar}', 'Fit the leg into the 90° tee and the axle mount on the lower end.{ligar}', { ligar }),
+          texto: tr('Encaixe a perna no tê 90° e o suporte do eixo na ponta de baixo.{ligar}', 'Fit the leg into the 90° tee and the axle mount on the lower end.{ligar}', { ligar }) + lado,
           move: [...antes, mv(`E-te90-${e}`, [dx, 0, 0], e), ...perna(0)],
         },
       ]
@@ -65,8 +66,8 @@ export function passos(p: Projeto, d: Design): Passo[] {
     const tri = ids(new RegExp(`^E-(te90|te45t|te45p|trilhotri|pernasup|diag)-${e}$`))
     const vert = tri.filter((id) => /te\d/.test(id)).map((id) => meio.get(id)!)
     const c = [0, 1, 2].map((i) => vert.reduce((s, v) => s + v[i], 0) / vert.length)
-    const lado = Math.min(...vert.map((v, i) => Math.hypot(...v.map((x, k) => x - vert[(i + 1) % vert.length][k]))))
-    const abre = (2 * prof + 20) / lado
+    const menor = Math.min(...vert.map((v, i) => Math.hypot(...v.map((x, k) => x - vert[(i + 1) % vert.length][k]))))
+    const abre = (2 * prof + 20) / menor
     return [
       {
         id: `tri-${e}`,
@@ -82,7 +83,7 @@ export function passos(p: Projeto, d: Design): Passo[] {
       {
         id: `perna-${e}`,
         titulo: tr('Perna e suporte da roda{nome}', 'Leg and wheel mount{nome}', { nome }),
-        texto: tr('Encaixe a perna inferior no tê 45° e o suporte do eixo na ponta de baixo. O furo do suporte aponta para o lado.', 'Fit the lower leg into the 45° tee and the axle mount on the lower end. The hole in the mount points sideways.'),
+        texto: tr('Encaixe a perna inferior no tê 45° e o suporte do eixo na ponta de baixo. O furo do suporte aponta para o lado.', 'Fit the lower leg into the 45° tee and the axle mount on the lower end. The hole in the mount points sideways.') + lado,
         move: [mv(`E-perna-${e}`, [0, 0, -80], 0), mv(`E-suporte-${e}`, [0, 0, -160], 1)],
       },
     ]
@@ -91,9 +92,14 @@ export function passos(p: Projeto, d: Design): Passo[] {
   // resto do trilho e pontas: saem do eixo mais próximo para fora
   const fora = (id: string, dist: number): V3 => [Math.sign(meio.get(id)![0] - (meio.get(id)![0] < eixos[0] ? eixos[0] : eixos[eixos.length - 1])) * dist, 0, 0]
   const barras = ids(/^barra-/)
-  const direita = ids(/^D-(?!clip|roda)/)
+  const direita = ids(/^D-(?!clip|roda|antiperna|antisuporte|antiroda)/)
+  // do eixo para as pontas, uma peça de cada vez
+  const distEixo = (id: string) => Math.min(...eixos.map((x) => Math.abs(meio.get(id)![0] - x)))
+  const resto = ids(/^E-(trilho-|ponta-|antite)/).filter((id) => !entreEixos.includes(id)).sort((a, b) => distEixo(a) - distEixo(b))
+  const naFrente = (id: string) => meio.get(id)![0] < eixos[0]
+  const antitombo = ids(/-anti(perna|suporte|roda)$/)
   const c = cintas(p, d)
-  const nRodas = d.rodas.length
+  const nRodas = d.rodas.length - antitombo.length / 3
   const encaixes = d.tubos.length * 2
   // a roda é a ordem 2: antes entram o parafuso e as arruelas de dentro, depois a arruela e a porca (Vista3D)
   const deLado = (id: string, y: number): V3 => [0, Math.sign(meio.get(id)![1]) * y, 0]
@@ -123,7 +129,7 @@ export function passos(p: Projeto, d: Design): Passo[] {
       id: 'trilho',
       titulo: tr('Complete o trilho esquerdo', 'Finish the left rail'),
       texto: tr('Encaixe os tubos que faltam no trilho e feche as pontas. Ainda sem parafuso: tudo encaixado a seco.', 'Fit the remaining rail tubes and close the ends. No bolts yet: everything is dry-fitted.'),
-      move: [...ids(/^E-trilho-/).filter((id) => !entreEixos.includes(id)).map((id) => mv(id, fora(id, 90), 0)), ...ids(/^E-ponta-/).map((id) => mv(id, fora(id, 180), 1))],
+      move: [true, false].flatMap((f) => resto.filter((id) => naFrente(id) === f).map((id, k) => mv(id, fora(id, 90 * (k + 1)), k))),
     },
     {
       id: 'direita',
@@ -158,6 +164,22 @@ export function passos(p: Projeto, d: Design): Passo[] {
       itens: [`${nRodas}× ${tr('roda', 'wheel')}`, `${nRodas}× ${tr('parafuso-eixo M{d} com porca autotravante', 'M{d} axle bolt with lock nut', { d: m.eixoD })}`, `${nRodas * 3}× ${tr('arruela M{d}', 'M{d} washer', { d: m.eixoD })}`],
       move: ids(/-roda-/).map((id) => mv(id, deLado(id, 140), 2)),
     },
+    ...(antitombo.length
+      ? [
+          {
+            id: 'antitombo',
+            titulo: tr('Monte as rodinhas anti-tombo', 'Mount the anti-tip wheels'),
+            texto: tr(
+              'Monte cada rodinha no suporte e na perna, na mesma ordem das rodas grandes. Encaixe a perna no tê da frente. A rodinha fica {v} mm acima do chão.',
+              'Build each small wheel onto its mount and leg, in the same order as the big wheels. Fit the leg into the front tee. The wheel sits {v} mm above the ground.',
+              { v: ANTITOMBO.vaoMm },
+            ),
+            alerta: tr('Trave a perna com porca borboleta, para tirar quando o cão já andar firme.', 'Lock the leg with a wing nut, so you can remove it once the dog walks steadily.'),
+            itens: [`2× ${tr('rodinha', 'small wheel')}`, `2× ${tr('parafuso-eixo M{d} com porca autotravante', 'M{d} axle bolt with lock nut', { d: m.eixoD })}`, `6× ${tr('arruela M{d}', 'M{d} washer', { d: m.eixoD })}`],
+            move: antitombo.map((id) => mv(id, [0, 0, -130])),
+          },
+        ]
+      : []),
     {
       id: 'cintas',
       titulo: tr('Prenda os clips e as cintas', 'Attach the clips and straps'),

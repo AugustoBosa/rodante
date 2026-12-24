@@ -1,7 +1,9 @@
 // Regras do quadro (traseira, dianteira, quatro rodas). TS puro, sem React/Replicad. Unidades: mm.
 // Eixos do mundo: X para trás (0 = ponta dianteira do trilho), Y lateral, Z para cima.
-import type { Alerta, Design, Junta, Medidas, PecaLista, Projeto, SpecPeca, TipoCadeira, Tubo, V3 } from './types'
+import type { Alerta, Design, Junta, Medidas, PecaLista, Projeto, Roda, SpecPeca, TipoCadeira, Tubo, V3 } from './types'
 import {
+  ANTITOMBO,
+  CG_COMPRIMENTO,
   DIFERENCA_PERNAS_MAX,
   FITA_L,
   FOLGAS_CUPOM,
@@ -13,11 +15,13 @@ import {
   PVC_PESO_LIMITE_KG,
   PVC_PESO_MAX_KG,
   SEGMENTO_MIN_MM,
+  TOMBAMENTO_MIN_GRAUS,
   tuboMinimo,
 } from './defaults'
 import { RACAS, nomeRaca } from '../data/racas'
-import { tr } from '../i18n'
+import { formatoNumero, tr } from '../i18n'
 
+const ARRUELA_MM = 2 // espessura reservada para cada arruela do eixo
 const BATENTE = 2 // mm de material entre o fim do tubo e o miolo da conexão
 
 export const raioInterno = (s: { tuboD: number; folga: number }) => (s.tuboD + s.folga) / 2
@@ -33,10 +37,14 @@ export function anguloMinimo(s: SpecPeca): number {
 /** Distância do centro da conexão até onde o tubo encosta. */
 export function recuo(s: SpecPeca): number {
   if (s.tipo === 'ponteira' || s.tipo === 'clipSela' || s.tipo === 'cupom') return 0
-  if (s.tipo === 'suporteEixo') return (s.eixoD + s.folga) / 2 + s.parede + BATENTE
+  if (s.tipo === 'suporteEixo') return (s.eixoD + s.folga) / 2 + s.parede + BATENTE + raioExterno(s) * Math.tan(rad(s.cambagem ?? 0)) // o furo inclinado sobe até a borda
   const meio = (anguloMinimo(s) / 2) * (Math.PI / 180)
   return (meio >= Math.PI / 2 - 1e-9 ? 0 : raioInterno(s) / Math.tan(meio)) + BATENTE
 }
+
+/** Do centro do suporte à cabeça do parafuso-eixo: a parede do bloco ou, com a roda inclinada, a face perpendicular ao furo. */
+export const assentoInterno = (s: Extract<SpecPeca, { tipo: 'suporteEixo' }>) =>
+  s.cambagem ? raioExterno(s) / Math.cos(rad(s.cambagem)) + recuo(s) * Math.tan(rad(s.cambagem)) : raioExterno(s)
 
 /** PVC pelo peso do cão: até o indicado, livre; um pouco acima, permitido com aviso; bem acima, bloqueado. */
 export const pvcPeloPeso = (pesoKg: number): 'ok' | 'aviso' | 'bloqueado' =>
@@ -60,6 +68,7 @@ export const NOMES_PECA: Record<SpecPeca['tipo'], string> = {
 }
 
 export function nomePeca(s: SpecPeca): string {
+  if (s.tipo === 'suporteEixo' && s.cambagem) return `${NOMES_PECA[s.tipo]} ${s.cambagem}°` // difere do suporte reto do anti-tombo
   return 'angulo' in s ? `${NOMES_PECA[s.tipo]} ${s.angulo}°` : NOMES_PECA[s.tipo]
 }
 
@@ -109,6 +118,16 @@ export function medidasDoTipo(tipo: TipoCadeira): (keyof Medidas)[] {
   return [...pernas, 'comprimentoCm', 'larguraCm', 'alturaCostasCm']
 }
 
+/** Resumo da conta de tombamento, igual na tela e no LEIA-ME. */
+export function textoEstabilidade({ estabilidade: e }: Design): string {
+  return (
+    tr('Vira de lado a ~{g}° (estimativa). Base de {base} mm entre as rodas', 'Tips sideways at ~{g}° (estimate). Base of {base} mm between the wheels', { g: e.tombamentoGraus, base: e.baseMm }) +
+    (e.ganhoMm > 0 ? tr(', {n} mm deles pela inclinação', ', {n} mm of it from the tilt', { n: e.ganhoMm }) : '') +
+    '.' +
+    (e.pesoPatasPct !== null ? ' ' + tr('Peso nas patas que andam: ~{n}%.', 'Weight on the walking legs: ~{n}%.', { n: e.pesoPatasPct }) : '')
+  )
+}
+
 export function computeDesign(p: Projeto): Design {
   const { medidas: md, materiais: m, ajustes: aj, cao } = p
   const alertas: Alerta[] = []
@@ -116,7 +135,6 @@ export function computeDesign(p: Projeto): Design {
   const te90: SpecPeca = { tipo: 'te', angulo: 90, ...imp }
   const te45: SpecPeca = { tipo: 'te', angulo: 45, ...imp }
   const cot: SpecPeca = { tipo: 'cotovelo', angulo: 90, ...imp }
-  const sup: SpecPeca = { tipo: 'suporteEixo', eixoD: m.eixoD, ...imp }
   const pont: SpecPeca = { tipo: 'ponteira', ...imp }
   const clip: SpecPeca = { tipo: 'clipSela', fitaL: FITA_L, ...imp }
   const ro = raioExterno(imp)
@@ -126,11 +144,38 @@ export function computeDesign(p: Projeto): Design {
   const pernaD = md.alturaPernaDianteiraCm
   const pernaBase = p.tipo === 'traseira' ? pernaT : p.tipo === 'dianteira' ? pernaD : Math.min(pernaT, pernaD)
   const H = (pernaBase - aj.ajusteAlturaCm) * 10 // centro do trilho
-  const R = m.rodaD / 2 // centro do eixo
   const L = md.comprimentoCm * 10 // ombro → quadril
   const larguraInterna = (md.larguraCm + 2 * aj.folgaLateralCm) * 10
   const yC = larguraInterna / 2 + ro
-  const yRoda = yC + ro + 5 + m.rodaLargura / 2
+  // Roda inclinada: o parafuso sobe para fora e a roda abre embaixo. O topo recua para dentro,
+  // então o centro se afasta para manter o vão até o quadro.
+  const teta = rad(aj.cambagemGraus)
+  const [cos, sen] = [Math.cos(teta), Math.sin(teta)]
+  const rodaEm = (d: number, w: number, chao: number, inclinada: boolean) => {
+    const [c, s] = inclinada ? [cos, sen] : [1, 0]
+    const y = yC + ro + aj.espacadorRodaMm + (w / 2) * c + (d / 2) * s
+    const haste = (y - yC) / c
+    // ponytail: apoio no meio do pneu (redondo); pneu chato encosta pela borda de dentro, ~1 mm de diferença
+    const z = chao + (d / 2) * c
+    const spec: Extract<SpecPeca, { tipo: 'suporteEixo' }> = { tipo: 'suporteEixo', eixoD: m.eixoD, ...(s > 0 && { cambagem: aj.cambagemGraus, ressalto: Math.round((haste - w / 2 - ARRUELA_MM) * 100) / 100 }), ...imp }
+    const dentro = assentoInterno(spec)
+    const roda = (id: string, x: number, lado: 1 | -1): Roda => ({
+      id,
+      pos: [x, lado * y, z],
+      d,
+      largura: w,
+      giro: lado * (inclinada ? teta : 0),
+      base: [x, lado * yC, z - haste * s],
+      haste,
+      dentro,
+      // assento, roda, 3 arruelas, porca (~1 Ø) e 3 mm de rosca sobrando
+      parafuso: Math.ceil(dentro + haste + w / 2 + 2 * ARRUELA_MM + m.eixoD + 3),
+    })
+    return { spec, roda, zEixo: z - haste * s, apoio: y + (d / 2) * s, fora: y + (w / 2) * c + (d / 2) * s }
+  }
+  const principal = rodaEm(m.rodaD, m.rodaLargura, 0, true)
+  const sup: SpecPeca = principal.spec
+  const zE = principal.zEixo // centro do suporte do eixo
   const G = SEGMENTO_MIN_MM // tubo visível mínimo entre duas bocas
   const cl = comprimentoClip({ fitaL: FITA_L })
   const [a90, a45] = [alcance(te90), alcance(te45)]
@@ -142,7 +187,11 @@ export function computeDesign(p: Projeto): Design {
   const extensao = (fracao: number, ponta: SpecPeca) => Math.ceil(Math.max(aj.extensaoTraseiraMm, a90 + G + cl + G + alcance(ponta), fracao * L + ro + 20))
   const extF = p.tipo === 'traseira' ? 0 : extensao(PEITO_FRACAO, pontaFrente)
   const extT = p.tipo === 'dianteira' ? 0 : extensao(GARUPA_FRACAO, pontaTras)
-  const xFim = extF + L + extT
+  // Eixo mais perto do meio do corpo: tira peso das patas que andam. O cão não muda de lugar.
+  const av = p.tipo === 'quatro' ? 0 : aj.avancoEixoCm * 10
+  const xCao = p.tipo === 'traseira' ? L : p.tipo === 'dianteira' ? extF - Math.min(av, Math.max(0, extF - (PEITO_FRACAO * L + ro + 20))) : extF
+  const xEixo = p.tipo === 'traseira' ? L - av : xCao + av
+  const xFim = p.tipo === 'traseira' ? Math.max(xEixo + extensao(0, pontaTras), L + Math.ceil(GARUPA_FRACAO * L + ro + 20)) : xCao + L + extT
 
   // X para trás. Cada eixo tem diagonal a 45° apontando para dentro do quadro (s = sentido em X).
   // traseira: ponteira na frente (x=0, sob o ombro), eixo sob o quadril, barra atrás da garupa.
@@ -150,20 +199,22 @@ export function computeDesign(p: Projeto): Design {
   // quatro: barra nas duas pontas, um eixo sob o ombro e outro sob o quadril.
   const eixos: { x: number; s: 1 | -1; nome: string }[] =
     p.tipo === 'traseira'
-      ? [{ x: L, s: -1, nome: '' }]
+      ? [{ x: xEixo, s: -1, nome: '' }]
       : p.tipo === 'dianteira'
-        ? [{ x: extF, s: 1, nome: '' }]
+        ? [{ x: xEixo, s: 1, nome: '' }]
         : [
             { x: extF, s: 1, nome: tr(' dianteira', ' (front)') },
             { x: extF + L, s: -1, nome: tr(' traseira', ' (rear)') },
           ]
   // espaço de cada eixo para dentro: até a boca da ponta oposta, ou até o meio (4 rodas)
-  const espaco = p.tipo === 'quatro' ? L / 2 : L - alcance(p.tipo === 'traseira' ? pontaFrente : pontaTras)
+  const anti = p.tipo === 'traseira' && p.antitombo ? rodaEm(ANTITOMBO.rodaD, ANTITOMBO.rodaLargura, ANTITOMBO.vaoMm, false) : null
+  const xAnti = alcance(pontaFrente) + G + a90 // logo atrás da ponteira
+  const espaco = p.tipo === 'quatro' ? L / 2 : L - av - (anti ? xAnti + a90 : alcance(p.tipo === 'traseira' ? pontaFrente : pontaTras))
   // Diagonal: as bocas dos tês não podem se cruzar no trilho, na perna nem na própria diagonal.
   // Ideal: metade do espaço livre; no máximo o que ainda deixa lugar para o clip de dentro.
   const spanMax = espaco - (a45 + G + cl + G)
-  const span = Math.max(a90 + a45 + G, (2 * a45 + G) / Math.SQRT2, Math.min(espaco * 0.5, (H - R) * 0.5, spanMax))
-  const temDiagonal = span <= spanMax && H - R - span >= a45 + alcance(sup) + G
+  const span = Math.max(a90 + a45 + G, (2 * a45 + G) / Math.SQRT2, Math.min(espaco * 0.5, (H - zE) * 0.5, spanMax))
+  const temDiagonal = span <= spanMax && H - zE - span >= a45 + alcance(sup) + G
   const z1 = H - span
   const interno = temDiagonal ? span + a45 : a90 // até onde vão as peças do eixo, para dentro
   const semLugarClip = interno + G + cl + G > espaco
@@ -187,11 +238,15 @@ export function computeDesign(p: Projeto): Design {
   /** Clip da sela centrado em x (origem na borda do clip, Z local = +X). */
   const juntaClip = (id: string, x: number, y: number): Junta => ({ id, spec: clip, pos: [x - cl / 2, y, H], ex: [0, 0, 1], ey: [0, -1, 0] })
 
+  /** Suporte com o ressalto para fora: a mesma peça serve nos dois lados, girada. */
+  const paraFora = (y: number): Pick<Junta, 'ex' | 'ey'> => ({ ex: [Math.sign(y), 0, 0], ey: [0, Math.sign(y), 0] })
+
   for (const [l, lado, y] of [['E', tr('esq', 'left'), -yC], ['D', tr('dir', 'right'), yC]] as const) {
     // paradas ao longo do trilho, em ordem de X
     const paradas: { x: number; spec: SpecPeca; eixo?: number }[] = [
       { x: 0, spec: pontaFrente },
       ...eixos.flatMap((e, n) => [{ x: e.x, spec: te90, eixo: n }, ...(temDiagonal ? [{ x: e.x + e.s * span, spec: te45, eixo: n }] : [])]),
+      ...(anti ? [{ x: xAnti, spec: te90 }] : []),
       { x: xFim, spec: pontaTras },
     ].sort((a, b) => a.x - b.x)
     paradas.forEach((pa, i) => {
@@ -202,7 +257,7 @@ export function computeDesign(p: Projeto): Design {
     juntas.push(juntaPonta(`${l}-ponta-f`, pontaFrente, 0, y, 1), juntaPonta(`${l}-ponta-t`, pontaTras, xFim, y, -1))
     for (const [n, e] of eixos.entries()) {
       const E: V3 = [e.x, y, H]
-      const S: V3 = [e.x, y, R]
+      const S: V3 = [e.x, y, zE]
       if (temDiagonal) {
         const D: V3 = [e.x + e.s * span, y, H]
         const P: V3 = [e.x, y, z1]
@@ -211,18 +266,24 @@ export function computeDesign(p: Projeto): Design {
         tubo(`${l}-diag-${n}`, `${tr('Diagonal', 'Brace')}${e.nome} (${lado})`, D, P, te45, te45)
         juntas.push({ id: `${l}-te45t-${n}`, spec: te45, pos: D, ex: [-e.s, 0, 0], ey: [0, 0, -1] }, { id: `${l}-te45p-${n}`, spec: te45, pos: P, ex: [0, 0, 1], ey: [e.s, 0, 0] })
       } else tubo(`${l}-perna-${n}`, `${tr('Perna', 'Leg')}${e.nome} (${lado})`, E, S, te90, sup)
-      juntas.push({ id: `${l}-te90-${n}`, spec: te90, pos: E, ex: [1, 0, 0], ey: [0, 0, -1] }, { id: `${l}-suporte-${n}`, spec: sup, pos: S, ex: [1, 0, 0], ey: [0, 1, 0] })
+      juntas.push({ id: `${l}-te90-${n}`, spec: te90, pos: E, ex: [1, 0, 0], ey: [0, 0, -1] }, { id: `${l}-suporte-${n}`, spec: sup, pos: S, ...paraFora(y) })
       // clips da sela, um de cada lado da perna do cão: logo depois das peças do eixo (para dentro)
       // e no meio do trecho livre entre o eixo e a ponta (para fora)
       const ponta = e.s === -1 ? xFim : 0
       const aPonta = alcance(e.s === -1 ? pontaTras : pontaFrente)
       juntas.push(juntaClip(`${l}-clip-${n}-i`, e.x + e.s * (interno + G + cl / 2), y), juntaClip(`${l}-clip-${n}-x`, (e.x - e.s * a90 + ponta + e.s * aPonta) / 2, y))
     }
+    if (anti) {
+      const A: V3 = [xAnti, y, H]
+      const B: V3 = [xAnti, y, anti.zEixo]
+      tubo(`${l}-antiperna`, `${tr('Perna anti-tombo', 'Anti-tip leg')} (${lado})`, A, B, te90, anti.spec)
+      juntas.push({ id: `${l}-antite`, spec: te90, pos: A, ex: [1, 0, 0], ey: [0, 0, -1] }, { id: `${l}-antisuporte`, spec: anti.spec, pos: B, ...paraFora(y) })
+    }
   }
   if (pontaFrente.tipo === 'cotovelo') tubo('barra-f', tr('Barra dianteira', 'Front crossbar'), [0, -yC, H], [0, yC, H], cot, cot)
   if (pontaTras.tipo === 'cotovelo') tubo('barra-t', tr('Barra traseira', 'Rear crossbar'), [xFim, -yC, H], [xFim, yC, H], cot, cot)
 
-  if (H - R <= 0 || curtos.length || semLugarClip)
+  if (H - zE <= 0 || curtos.length || semLugarClip)
     alertas.push({
       nivel: 'erro',
       texto: ((lista) =>
@@ -239,6 +300,25 @@ export function computeDesign(p: Projeto): Design {
         'Frame too low for the 45° brace: it is left out and the frame is less rigid. A smaller wheel (now Ø {rodaD} mm) brings the brace back.', { rodaD: m.rodaD },
       ),
     })
+  // Tombamento lateral: vira quando o centro de gravidade passa da linha de apoio das rodas.
+  const alturaCG = Math.max(H, ((md.alturaCostasCm + pernaBase) / 2) * 10) // meio do tronco
+  const graus = (y: number) => (Math.atan(y / alturaCG) * 180) / Math.PI
+  const tombamentoGraus = Math.round(graus(principal.apoio))
+  if (tombamentoGraus < TOMBAMENTO_MIN_GRAUS) {
+    const cm = Math.ceil((alturaCG * Math.tan(rad(TOMBAMENTO_MIN_GRAUS)) - principal.apoio) / 5) / 2
+    alertas.push({
+      nivel: 'aviso',
+      texto: aj.folgaLateralCm + cm > LIMITES.folgaLateralCm[1] ? tr(
+        'Pode virar de lado numa inclinação de ~{g}° (o recomendado é {min}° ou mais). Alargar o quadro não basta: confira a largura do corpo e use só em piso plano, com alguém ao lado.',
+        'It may tip sideways on a slope of ~{g}° ({min}° or more is recommended). Widening the frame is not enough: check the body width and use it only on flat ground, with someone beside the dog.',
+        { g: tombamentoGraus, min: TOMBAMENTO_MIN_GRAUS },
+      ) : tr(
+        'Pode virar de lado numa inclinação de ~{g}° (o recomendado é {min}° ou mais). Aumente a folga lateral em {cm} cm por lado; isso rende mais que inclinar a roda.',
+        'It may tip sideways on a slope of ~{g}° ({min}° or more is recommended). Increase the side clearance by {cm} cm per side; that helps more than tilting the wheel.',
+        { g: tombamentoGraus, min: TOMBAMENTO_MIN_GRAUS, cm: formatoNumero(cm) },
+      ),
+    })
+  }
   if (cao.pesoKg > LIMITE_PESO_KG)
     alertas.push({ nivel: 'erro', texto: tr('Peso acima de {LIMITE_PESO_KG} kg: este projeto caseiro não é indicado. Procure um fabricante profissional.', 'Weight above {LIMITE_PESO_KG} kg: this home-made design is not suitable. Look for a professional manufacturer.', { LIMITE_PESO_KG }) })
   const tMin = tuboMinimo(cao.pesoKg)
@@ -282,19 +362,31 @@ export function computeDesign(p: Projeto): Design {
   return {
     tubos,
     juntas,
-    rodas: eixos.flatMap((e, n) => ([-1, 1] as const).map((s) => ({ id: `${s < 0 ? 'E' : 'D'}-roda-${n}`, pos: [e.x, s * yRoda, R] as V3, d: m.rodaD, largura: m.rodaLargura }))),
+    rodas: [
+      ...eixos.flatMap((e, n) => ([-1, 1] as const).map((s) => principal.roda(`${s < 0 ? 'E' : 'D'}-roda-${n}`, e.x, s))),
+      ...(anti ? ([-1, 1] as const).map((s) => anti.roda(`${s < 0 ? 'E' : 'D'}-antiroda`, xAnti, s)) : []),
+    ],
+    xCao,
     pecas: [...mapa.values()],
     alertas,
     cotas: {
       alturaTrilho: round(H),
       comprimentoTrilho: round(xFim),
       larguraInterna: round(larguraInterna),
-      larguraTotal: round(2 * yRoda + m.rodaLargura),
-      alturaEixo: round(R),
+      larguraTotal: round(2 * principal.fora),
+      alturaEixo: round(zE),
+    },
+    estabilidade: {
+      tombamentoGraus,
+      baseMm: round(2 * principal.apoio),
+      ganhoMm: round(2 * (principal.apoio - (yC + ro + aj.espacadorRodaMm + m.rodaLargura / 2))),
+      // alavanca entre as patas no chão e o eixo; o cão na dianteira apoia as patas de trás
+      pesoPatasPct: p.tipo === 'quatro' ? null : round(100 * (1 - ((p.tipo === 'traseira' ? CG_COMPRIMENTO : 1 - CG_COMPRIMENTO) * L) / (L - av))),
     },
   }
 }
 
+const rad = (graus: number) => (graus * Math.PI) / 180
 const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b)
 const round = (v: number) => Math.round(v)
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]

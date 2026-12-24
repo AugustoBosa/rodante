@@ -102,8 +102,10 @@ const api = {
       if (angulo > 1e-6) f = f.rotate(angulo, [0, 0, 0], eixo)
       partes.push(f.translate(j.pos))
     }
-    for (const rd of d.rodas)
-      partes.push(makeCylinder(rd.d / 2, rd.largura, [rd.pos[0], rd.pos[1] - rd.largura / 2, rd.pos[2]], [0, 1, 0]))
+    for (const rd of d.rodas) {
+      const [c, s] = [Math.cos(rd.giro), Math.sin(rd.giro)]
+      partes.push(makeCylinder(rd.d / 2, rd.largura, [rd.pos[0], rd.pos[1] - (rd.largura / 2) * c, rd.pos[2] - (rd.largura / 2) * s], [0, c, s]))
+    }
     return makeCompound(partes).blobSTEP()
   },
 }

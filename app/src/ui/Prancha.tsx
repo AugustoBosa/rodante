@@ -7,7 +7,7 @@ import { MiniPeca, Vista3D, type GuiaVista, type Vista, type Vista3DHandle } fro
 import { usePecas } from './usePecas'
 import { corPeca } from './coresPecas'
 import { cad } from '../cad/cliente'
-import { computeDesign, medidasDoTipo, pvcPeloPeso, specCupom, TIPOS, validarCampo } from '../model/design'
+import { computeDesign, medidasDoTipo, pvcPeloPeso, specCupom, textoEstabilidade, TIPOS, validarCampo } from '../model/design'
 import { bom, cortes, csv } from '../model/bom'
 import { estadoNoPasso, passos as montarPassos } from '../model/passos'
 import { FOLGAS_CUPOM, LIMITES, PVC_PESO_LIMITE_KG } from '../model/defaults'
@@ -54,12 +54,18 @@ const CAMPOS_AJUSTES: [keyof Ajustes, string, string, string][] = [
   ['profundidade', tr('Profundidade do encaixe', 'Socket depth'), 'mm', tr('Quanto o tubo entra na conexão.', 'How far the tube goes into the connector.')],
 ]
 
+const CAMPOS_RODAS: [keyof Ajustes, string, string, string, boolean][] = [
+  ['cambagemGraus', tr('Inclinação das rodas', 'Wheel tilt'), '°', tr('Rodas mais abertas embaixo seguram melhor de lado. Em roda pequena o ganho é pouco. Não achamos valor publicado para cães: 5° é escolha nossa.', 'Wheels wider at the bottom resist side tipping. On small wheels the gain is small. We found no published value for dogs: 5° is our choice.'), false],
+  ['avancoEixoCm', tr('Eixo mais perto do meio do corpo', 'Axle closer to the middle of the body'), 'cm', tr('Tira peso das patas que andam. Mude 1 cm por vez: demais, a cadeira empina.', 'Takes weight off the walking legs. Change 1 cm at a time: too much and the cart tips up.'), false],
+  ['espacadorRodaMm', tr('Vão entre roda e quadro', 'Gap between wheel and frame'), 'mm', '', true],
+]
+
 function invalidos(p: Projeto): string[] {
   const todos: [NomeCampo, number][] = [
     ['pesoKg', p.cao.pesoKg],
     ...medidasDoTipo(p.tipo).map((k) => [k, p.medidas[k]] as [NomeCampo, number]),
     ...CAMPOS_MATERIAIS.map(([k]) => [k, p.materiais[k]] as [NomeCampo, number]),
-    ...CAMPOS_AJUSTES.map(([k]) => [k, p.ajustes[k]] as [NomeCampo, number]),
+    ...[...CAMPOS_AJUSTES, ...CAMPOS_RODAS].map(([k]) => [k, p.ajustes[k]] as [NomeCampo, number]),
   ]
   return todos.filter(([k, v]) => validarCampo(k, v)).map(([k]) => k)
 }
@@ -254,6 +260,22 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
             {CAMPOS_MATERIAIS.filter(([, , av]) => !av || modo === 'avancado').map(([k, r]) => (
               <Campo key={k} rotulo={r} unidade="mm" passo={k === 'tuboD' ? 0.01 : 0.5} valor={p.materiais[k]} onChange={(v) => setMat({ [k]: v })} erro={validarCampo(k, p.materiais[k])} />
             ))}
+          </fieldset>
+          <fieldset>
+            <legend>{tr('Rodas e equilíbrio', 'Wheels and balance')}</legend>
+            {CAMPOS_RODAS.filter(([k, , , , av]) => (!av || modo === 'avancado') && !(k === 'avancoEixoCm' && p.tipo === 'quatro')).map(([k, r, un, ajuda]) => (
+              <Campo key={k} rotulo={r} unidade={un} passo={0.5} valor={p.ajustes[k]} onChange={(v) => setAj({ [k]: v })} erro={validarCampo(k, p.ajustes[k])} ajuda={ajuda || undefined} />
+            ))}
+            {p.tipo === 'traseira' && (
+              <label className="marcar">
+                <input type="checkbox" checked={!!p.antitombo} onChange={(e) => setP((x) => ({ ...x, antitombo: e.target.checked }))} />
+                <span>
+                  {tr('Rodinhas anti-tombo na frente', 'Anti-tip wheels at the front')}
+                  <small>{tr('Para o cão que cai de frente ou ainda não firma. São removíveis.', 'For a dog that falls forward or is not steady yet. They are removable.')}</small>
+                </span>
+              </label>
+            )}
+            {d && <p className="estabilidade" role="status">{textoEstabilidade(d)}</p>}
           </fieldset>
           {modo === 'avancado' && (
             <fieldset>

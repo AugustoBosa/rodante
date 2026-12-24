@@ -34,6 +34,9 @@ export interface Ajustes {
   folgaImpressao: number // mm no diâmetro dos encaixes
   paredeConexao: number // mm
   profundidade: number // mm que o tubo entra na conexão
+  cambagemGraus: number // inclinação das rodas: mais abertas embaixo (0 = em pé)
+  avancoEixoCm: number // eixo mais perto do meio do corpo (não vale para 4 rodas)
+  espacadorRodaMm: number // vão mínimo entre a roda e o quadro
 }
 
 export type TipoCadeira = 'traseira' | 'dianteira' | 'quatro'
@@ -50,6 +53,7 @@ export interface Projeto {
   materiais: Materiais
   ajustes: Ajustes
   avisoVet: boolean
+  antitombo?: boolean // rodinhas dianteiras removíveis (só na traseira)
 }
 
 export interface ParamsImpressao {
@@ -63,7 +67,7 @@ export interface ParamsImpressao {
 export type SpecPeca = ParamsImpressao &
   (
     | { tipo: 'cotovelo' | 'te'; angulo: number }
-    | { tipo: 'suporteEixo'; eixoD: number }
+    | { tipo: 'suporteEixo'; eixoD: number; cambagem?: number; ressalto?: number } // ressalto: do centro até a face inclinada onde encosta a arruela
     | { tipo: 'ponteira' }
     | { tipo: 'clipSela'; fitaL: number }
     | { tipo: 'cupom'; folgas: number[] } // anéis para calibrar a folga; não faz parte da cadeira
@@ -98,10 +102,23 @@ export interface PecaLista {
   qtd: number
 }
 
+export interface Roda {
+  id: string
+  pos: V3 // centro da roda
+  d: number
+  largura: number
+  giro: number // rad em torno de X: leva o eixo Y até o parafuso inclinado
+  base: V3 // centro do suporte, por onde passa o parafuso
+  haste: number // mm da base ao centro da roda, ao longo do parafuso
+  dentro: number // mm da base à cabeça do parafuso
+  parafuso: number // comprimento mínimo do parafuso-eixo
+}
+
 export interface Design {
   tubos: Tubo[]
   juntas: Junta[]
-  rodas: { id: string; pos: V3; d: number; largura: number }[]
+  rodas: Roda[]
+  xCao: number // onde fica o quadril (traseira) ou o ombro (dianteira e 4 rodas)
   pecas: PecaLista[]
   alertas: Alerta[]
   cotas: {
@@ -110,5 +127,11 @@ export interface Design {
     larguraInterna: number
     larguraTotal: number
     alturaEixo: number
+  }
+  estabilidade: {
+    tombamentoGraus: number // inclinação lateral em que a cadeira começa a virar (estimativa)
+    baseMm: number // entre os pontos de apoio das rodas
+    ganhoMm: number // quanto da base vem da inclinação das rodas
+    pesoPatasPct: number | null // peso nas patas que ficam no chão; null em 4 rodas
   }
 }

@@ -65,17 +65,17 @@ function Tubo({ a, b, r, cor = COR.tubo }: { a: V3; b: V3; r: number; cor?: stri
   )
 }
 
-function Roda({ pos, d, largura, andar, cor = COR.cinza3 }: { pos: V3; d: number; largura: number; andar: boolean; cor?: string }) {
+function Roda({ pos, d, largura, giro, andar }: { pos: V3; d: number; largura: number; giro: number; andar: boolean }) {
   const g = useRef<Group>(null)
   useFrame((_, dt) => {
     if (andar && g.current) g.current.rotation.y -= (dt * 260) / (d / 2) // ~26 cm/s
   })
   return (
-    <group position={pos}>
+    <group position={pos} rotation-x={giro}>
       <group ref={g}>
         <mesh>
           <cylinderGeometry args={[d / 2, d / 2, largura, 40]} />
-          <Tinta cor={cor} traco={1} />
+          <Tinta cor={COR.cinza3} traco={1} />
         </mesh>
         <mesh>
           <cylinderGeometry args={[d / 3.2, d / 3.2, largura + 2, 24]} />
@@ -119,34 +119,37 @@ function Movel({ mov, chave, children }: { mov?: EstadoPeca; chave?: string; chi
 }
 
 /** Parafuso-eixo, arruelas e porca de uma roda: entram na ordem da montagem, de dentro para fora (a roda é a ordem 2). */
-function Ferragem({ roda, meioSuporte, yC, eixoD, chave }: { roda: Design['rodas'][number]; meioSuporte: number; yC: number; eixoD: number; chave: string }) {
+function Ferragem({ roda, eixoD, chave }: { roda: Design['rodas'][number]; eixoD: number; chave: string }) {
   const s = Math.sign(roda.pos[1])
   const partes = useMemo(() => {
-    const dentro = yC - meioSuporte
-    const roda0 = Math.abs(roda.pos[1]) - roda.largura / 2
+    const roda0 = roda.haste - roda.largura / 2
     const fora = roda0 + roda.largura
     const alt = eixoD * 0.8
-    const comp = fora - dentro + 2 * alt
-    // [posição, raio, altura, lados, de onde vem, ordem]
+    const comp = fora + roda.dentro + 2 * alt
+    // [posição ao longo do parafuso, raio, altura, lados, de onde vem, ordem]
     return (
       [
-        [dentro - 2 - alt / 2, eixoD * 0.95, alt, 6, -90, 0],
-        [dentro - 2 + comp / 2, eixoD / 2, comp, 16, -90, 0],
-        [dentro - 1, eixoD * 1.3, 2, 24, -45, 0],
-        [(yC + meioSuporte + roda0) / 2, eixoD * 1.3, 2, 24, 60, 1],
+        [-roda.dentro - 2 - alt / 2, eixoD * 0.95, alt, 6, -90, 0],
+        [-roda.dentro - 2 + comp / 2, eixoD / 2, comp, 16, -90, 0],
+        [-roda.dentro - 1, eixoD * 1.3, 2, 24, -45, 0],
+        [roda0 - 1, eixoD * 1.3, 2, 24, 60, 1],
         [fora + 1, eixoD * 1.3, 2, 24, 90, 3],
         [fora + 2 + alt / 2, eixoD * 0.95, alt, 6, 140, 4],
       ] as const
     ).map(([y, r, h, lados, de, ordem]) => ({ y, r, h, lados, mov: { id: '', de: [0, s * de, 0] as V3, ate: [0, 0, 0] as V3, ordem, nova: true } }))
-  }, [roda, meioSuporte, yC, eixoD, s])
-  return partes.map(({ y, r, h, lados, mov }, i) => (
-    <Movel key={i} mov={mov} chave={chave}>
-      <mesh position={[roda.pos[0], s * y, roda.pos[2]]}>
-        <cylinderGeometry args={[r, r, h, lados]} />
-        <Tinta cor={COR.azul} traco={1} />
-      </mesh>
-    </Movel>
-  ))
+  }, [roda, eixoD, s])
+  return (
+    <group position={roda.base} rotation-x={roda.giro}>
+      {partes.map(({ y, r, h, lados, mov }, i) => (
+        <Movel key={i} mov={mov} chave={chave}>
+          <mesh position={[0, s * y, 0]}>
+            <cylinderGeometry args={[r, r, h, lados]} />
+            <Tinta cor={COR.azul} traco={1} />
+          </mesh>
+        </Movel>
+      ))}
+    </group>
+  )
 }
 
 function Cota({ de, ate, texto }: { de: V3; ate: V3; texto: string }) {
@@ -180,8 +183,7 @@ function Cinta({ pontos, fechada = false }: { pontos: V3[]; fechada?: boolean })
 function CaoNoQuadro({ med, d, tipo, andar, onCorpo, soCintas = false }: { med: Medidas; d: Design; tipo: TipoCadeira; andar: boolean; onCorpo: (b: Box3) => void; soCintas?: boolean }) {
   const cao = useCao(med, tipo)
   const m = cao.marcos
-  const eixo = Math.min(...d.rodas.map((r) => r.pos[0]))
-  const ombro = tipo === 'traseira' ? eixo - m.quadril : eixo
+  const ombro = tipo === 'traseira' ? d.xCao - m.quadril : d.xCao
   const H = d.cotas.alturaTrilho
   // caixa do corpo para a câmera enquadrar o cão inteiro
   useEffect(() => {
@@ -376,11 +378,11 @@ export const Vista3D = forwardRef<Vista3DHandle, Props>(function Vista3D(
         if (guia && !mov) return null
         return (
           <Movel key={r.id} mov={mov} chave={guia?.chave}>
-            <Roda pos={[r.pos[0], r.pos[1] * (1 + 0.6 * e), r.pos[2]]} d={r.d} largura={r.largura} andar={anima && andar} />
+            <Roda pos={[r.pos[0], r.pos[1] * (1 + 0.6 * e), r.pos[2]]} d={r.d} largura={r.largura} giro={r.giro} andar={anima && andar} />
           </Movel>
         )
       })}
-      {guia?.ferragem && d.rodas.map((r) => <Ferragem key={r.id} roda={r} yC={yC} meioSuporte={tuboD * 0.7} eixoD={eixoD} chave={guia.chave} />)}
+      {guia?.ferragem && d.rodas.filter((r) => guia.estado.has(r.id)).map((r) => <Ferragem key={r.id} roda={r} eixoD={eixoD} chave={guia.chave} />)}
       {cao && (
         <Suspense fallback={null}>
           <CaoNoQuadro med={cao} d={d} tipo={tipo} andar={anima && andar} onCorpo={setCorpo} soCintas={guia?.soCintas} />

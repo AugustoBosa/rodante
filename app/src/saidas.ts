@@ -2,7 +2,7 @@ import { strToU8, zipSync } from 'fflate'
 import type { Design, PecaLista, Projeto } from './model/types'
 import { bom, cortes, csv } from './model/bom'
 import { passos } from './model/passos'
-import { TIPOS } from './model/design'
+import { textoEstabilidade, TIPOS } from './model/design'
 import { dataHoraLocal, idioma, tr } from './i18n'
 
 export function baixar(nome: string, dados: Blob | string, tipo = 'text/plain;charset=utf-8') {
@@ -65,6 +65,7 @@ function leiaMe(p: Projeto, d: Design): string {
       '  altura do trilho {alturaTrilho} · comprimento {comprimentoTrilho} · largura interna {larguraInterna} · largura total {larguraTotal} · altura do eixo {alturaEixo}',
       '  rail height {alturaTrilho} · length {comprimentoTrilho} · inner width {larguraInterna} · overall width {larguraTotal} · axle height {alturaEixo}', { alturaTrilho: c.alturaTrilho, comprimentoTrilho: c.comprimentoTrilho, larguraInterna: c.larguraInterna, larguraTotal: c.larguraTotal, alturaEixo: c.alturaEixo },
     ),
+    `  ${textoEstabilidade(d)}`,
     '',
     tr('ALERTAS', 'ALERTS'),
     ...d.alertas.map((a) => `  [${a.nivel}] ${a.texto}`),

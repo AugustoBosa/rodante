@@ -145,7 +145,12 @@ export function validarProjeto(x: unknown): Projeto | null {
       folgaImpressao: num(aj.folgaImpressao, a.folgaImpressao)!,
       paredeConexao: num(aj.paredeConexao, a.paredeConexao)!,
       profundidade: num(aj.profundidade, a.profundidade)!,
+      // projeto de antes destes campos: roda em pé, como foi montado
+      cambagemGraus: num(aj.cambagemGraus, 0)!,
+      avancoEixoCm: num(aj.avancoEixoCm, 0)!,
+      espacadorRodaMm: num(aj.espacadorRodaMm, a.espacadorRodaMm)!,
     },
     avisoVet: o.avisoVet === true,
+    ...(o.antitombo === true && { antitombo: true }),
   }
 }

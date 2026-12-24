@@ -17,7 +17,9 @@ export function bom(p: Projeto, d: Design): LinhaBom[] {
   const totalTubo = d.tubos.reduce((s, t) => s + Math.max(0, t.comprimento), 0)
   const encaixes = d.pecas.reduce((s, pc) => s + pc.qtd * encaixesPorPeca(pc.spec.tipo), 0)
   const ro = raioExterno({ tuboD: m.tuboD, folga: p.ajustes.folgaImpressao, parede: p.ajustes.paredeConexao })
-  const rodas = d.rodas.length
+  const anti = d.rodas.filter((r) => r.id.includes('anti'))
+  const nRodas = d.rodas.length
+  const rodas = nRodas - anti.length
   const un = tr('un', 'pcs')
   const linhas: LinhaBom[] = [
     {
@@ -43,13 +45,31 @@ export function bom(p: Projeto, d: Design): LinhaBom[] {
     },
     {
       item: tr('Parafuso-eixo', 'Axle bolt'),
-      especificacao: tr('M{eixoD}, comprimento ≥ {v} mm, sextavado', 'M{eixoD}, length ≥ {v} mm, hex head', { eixoD: m.eixoD, v: Math.ceil(2 * ro + m.rodaLargura + 15) }),
+      especificacao: tr('M{eixoD}, comprimento ≥ {v} mm, sextavado', 'M{eixoD}, length ≥ {v} mm, hex head', { eixoD: m.eixoD, v: d.rodas[0].parafuso }),
       qtd: rodas,
       un,
       obs: tr('Parte lisa onde gira a roda', 'Smooth shank where the wheel turns'),
     },
-    { item: tr('Porca autotravante do eixo', 'Axle lock nut'), especificacao: `M${m.eixoD} (nylon)`, qtd: rodas, un, obs: tr('Nunca porca comum', 'Never a plain nut') },
-    { item: tr('Arruela do eixo', 'Axle washer'), especificacao: `M${m.eixoD}`, qtd: 3 * rodas, un, obs: '' },
+    ...(anti.length
+      ? [
+          {
+            item: tr('Rodinha anti-tombo', 'Anti-tip wheel'),
+            especificacao: tr('Ø {rodaD} mm, largura {rodaLargura} mm, furo para eixo {eixoD} mm', 'Ø {rodaD} mm, width {rodaLargura} mm, {eixoD} mm axle bore', { rodaD: anti[0].d, rodaLargura: anti[0].largura, eixoD: m.eixoD }),
+            qtd: anti.length,
+            un,
+            obs: tr('Só encosta quando a frente cai', 'Only touches when the front drops'),
+          },
+          {
+            item: tr('Parafuso-eixo da rodinha', 'Anti-tip axle bolt'),
+            especificacao: tr('M{eixoD}, comprimento ≥ {v} mm, sextavado', 'M{eixoD}, length ≥ {v} mm, hex head', { eixoD: m.eixoD, v: anti[0].parafuso }),
+            qtd: anti.length,
+            un,
+            obs: '',
+          },
+        ]
+      : []),
+    { item: tr('Porca autotravante do eixo', 'Axle lock nut'), especificacao: `M${m.eixoD} (nylon)`, qtd: nRodas, un, obs: tr('Nunca porca comum', 'Never a plain nut') },
+    { item: tr('Arruela do eixo', 'Axle washer'), especificacao: `M${m.eixoD}`, qtd: 3 * nRodas, un, obs: '' },
   ]
   if (m.parafusoD > 0)
     linhas.push(

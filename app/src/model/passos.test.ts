@@ -3,14 +3,14 @@ import { computeDesign, TIPOS } from './design'
 import { projetoProvisorio } from '../ui/exemplo'
 import { estadoNoPasso, passos, usaNoPasso } from './passos'
 
-const todos = TIPOS.flatMap(({ id }) => [24, 45].map((perna) => [id, perna] as const)).map(([tipo, perna]) => {
+const todos = TIPOS.flatMap(({ id }) => [24, 45].flatMap((perna) => [false, true].map((antitombo) => [id, perna, antitombo] as const))).map(([tipo, perna, antitombo]) => {
   // perna curta: sem diagonal; perna longa: com o triângulo
-  const p = projetoProvisorio(tipo, { alturaPernaCm: perna, alturaPernaDianteiraCm: perna, alturaCostasCm: perna + 16, comprimentoCm: perna * 1.6 })
+  const p = { ...projetoProvisorio(tipo, { alturaPernaCm: perna, alturaPernaDianteiraCm: perna, alturaCostasCm: perna + 16, comprimentoCm: perna * 1.6 }), antitombo }
   const d = computeDesign(p)
-  return { tipo, perna, p, d, ps: passos(p, d) }
+  return { tipo, perna, antitombo, p, d, ps: passos(p, d) }
 })
 
-describe.each(todos)('guia da cadeira $tipo, perna $perna cm', ({ d, ps, p, perna }) => {
+describe.each(todos)('guia da cadeira $tipo, perna $perna cm, anti-tombo $antitombo', ({ d, ps, p, perna }) => {
   const pecas = [...d.tubos, ...d.juntas, ...d.rodas].map((x) => x.id)
 
   it('triângulo só com perna longa', () => expect(ps.some((x) => x.id === 'tri-0')).toBe(perna === 45))

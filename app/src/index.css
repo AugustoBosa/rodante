@@ -337,6 +337,11 @@ tr:hover td { background: var(--papel-2); }
 .teste-folga { border: var(--traco) solid var(--tinta); border-radius: var(--raio); padding: 14px; margin-bottom: 14px; }
 .teste-folga h3 { margin: 0 0 4px; }
 
+.marcar { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; font-weight: 700; }
+.marcar input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--azul); flex: none; }
+.marcar small { display: block; font-weight: 400; color: var(--tinta-2); font-size: 0.88rem; }
+.estabilidade { margin: 0; padding-top: 10px; border-top: var(--traco) solid var(--cinza-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+
 /* ---------- guia de montagem ---------- */
 .guia-trilha { list-style: none; margin: 0 0 18px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .guia-trilha button { width: 36px; height: 36px; display: grid; place-items: center; padding: 0; font: 800 0.95rem var(--fonte); font-variant-numeric: tabular-nums; color: var(--tinta); background: var(--papel); border: var(--traco) solid var(--cinza-3); border-radius: var(--raio); cursor: pointer; }
