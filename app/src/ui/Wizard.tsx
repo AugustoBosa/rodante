@@ -170,7 +170,9 @@ export function Wizard() {
             ? tem3D
               ? tr('A fita azul mostra onde medir. O cão muda de tamanho com os seus números.', 'The blue tape shows where to measure. The dog resizes with your numbers.')
               : tr('A fita azul mostra onde medir.', 'The blue tape shows where to measure.')
-            : tr('Prévia: medidas que faltam usam um cão de exemplo.', 'Preview: missing measurements use an example dog.')}
+            : raca?.prop
+              ? tr('Prévia: medidas que faltam são uma estimativa pela raça.', 'Preview: missing measurements are estimated from the breed.')
+              : tr('Prévia: medidas que faltam usam um cão de exemplo.', 'Preview: missing measurements use an example dog.')}
         </p>
       </div>
 

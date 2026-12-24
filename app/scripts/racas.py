@@ -6,7 +6,7 @@ Uso: python scripts/racas.py [raça ...]      (precisa de numpy, scipy e do coma
 Todas as raças têm a cernelha na mesma altura (H), porque o app escala o cão pelas medidas. Com isso as patas
 ficam do tamanho das do Shiba e a passada continua certa; muda onde elas ficam e tudo o mais.
 Eixos: x = lado (+ esquerda), f = frente (+ focinho), h = altura. Na Sculta (x, -f, h); no glTF (x, h, f).
-Proporções com fonte: padrões FCI 148 (Dachshund), 253 (Pug) e 166 (Pastor Alemão). O resto é desenho.
+Proporções com fonte: padrões da FCI (número ao lado de cada raça). O resto é desenho.
 """
 import json, struct, subprocess, sys, tempfile
 from pathlib import Path
@@ -59,6 +59,78 @@ RACAS = {
         olho=(.275, 2.13, 2.90, .055), nariz=(2.65, 2.81, .085),
         cauda=[(-1.02, 1.95, .16), (-1.28, 1.65, .20), (-1.46, 1.2, .22), (-1.56, .8, .17), (-1.68, .5, .05)],
     ),
+}
+
+
+def molde(comp, vao, larg, cabeca, orelha, cauda, dobra=.22, pescoco=(.46, .34), grossura=1.1, nariz=.085, olho=.055, **mais):
+    """Raça por poucos números. comp, vao e larg em alturas de cernelha; dobra = quanto a barriga sobe até a virilha.
+    cabeca: (recuo da nuca em f, topo, crânio, focinho, meia largura do crânio, altura do crânio, meia largura e altura do focinho, degrau).
+    orelha: ('caida', início 0-1, altura 0-1, meia largura, comprimento) ou ('em_pe', meia largura, comprimento, ponta).
+    cauda: (f a partir da garupa, h, raio)."""
+    F, B, b, w = .13 + comp * H / 2, .13 - comp * H / 2, vao * H, larg * H / 2
+    a, z = F - .46, B + .55
+    m = lambda u: a + (z - a) * u
+    tronco = [(F, 1.95, 1.55, .12), (F - .14, 2.18, b + .10, .75 * w), (a, 2.345, b + .01, .95 * w), (m(.2), 2.35, b, w), (m(.5), 2.29, b + .25 * dobra, .98 * w),
+              (m(.8), 2.25, b + .7 * dobra, .9 * w), (z, 2.22, b + dobra, .86 * w), (B + .28, 2.08, b + dobra, .74 * w), (B + .1, 1.93, b + dobra + .07, .5 * w), (B, 1.8, b + dobra + .2, .15 * w)]
+    df, T, C, M, sw, sh, mw, mh, st = cabeca
+    n = F + df
+    c, t = n + C, T - st
+    cab = [(n, T - .3 * sh, T - .62 * sh, .3 * sw), (n + .1 * C, T - .08 * sh, T - .9 * sh, .78 * sw), (n + .42 * C, T, T - sh, sw), (n + .75 * C, T - .07 * sh, T - .99 * sh, .92 * sw),
+           (c, T - .8 * st, min(T - .95 * sh, t - mh), .5 * (sw + mw)), (c + .35 * M, t, t - mh, 1.05 * mw), (c + .85 * M, t - .03, t - mh + .03, .9 * mw), (c + M, t - .12, t - mh + .12, .45 * mw)]
+    r0, r1 = pescoco
+    p0, p2 = np.array([F - .62, 1.82]), np.array([n + .15 * C, T - .55 * sh])
+    p1 = (p0 + p2) / 2 + [.02, -.02]
+    if orelha[0] == 'caida':
+        _, u, alt, ew, el = orelha
+        fe, h0 = n + u * C, T - (1 - alt) * sh
+        ore = [(.70 * sw, fe, h0, .5 * ew, .05), (sw + .03, fe + .02, h0 - .12 * el, .85 * ew, .05), (1.06 * sw + .04, fe + .05, h0 - .45 * el, ew, .045),
+               (1.04 * sw + .04, fe + .09, h0 - .8 * el, .82 * ew, .04), (sw + .02, fe + .12, h0 - el, .3 * ew, .03)]
+    else:
+        _, ew, el, ponta = orelha
+        fe, h0 = n + .42 * C, T - .16 * sh
+        ore = [(.56 * sw, fe, h0, ew, .09), (.63 * sw, fe, h0 + .35 * el, .97 * ew, .08), (.70 * sw, fe + .02, h0 + .72 * el, (.62 + .25 * ponta) * ew, .06), (.72 * sw, fe + .03, h0 + el, (.12 + .4 * ponta) * ew, .03)]
+        mais['orelha_em_pe'] = True
+    return dict(f_ombro=F - .48, f_quadril=B + .57, grossura=grossura, x_pata=max(0, w - .5) * .45 + (grossura - 1) * .14, tronco=tronco, cabeca=cab, orelha=ore,
+                pescoco=[(*p0, max(r0, .8 * w)), (*p1, (r0 + r1) / 2), (*p2, r1)], olho=(None, n + .86 * C, t - .02, olho), nariz=(c + M - .03, t - .06, nariz),
+                cauda=[(B + f, h, r) for f, h, r in cauda]) | mais
+
+
+RABO_ALTO = [(.15, 1.98, .13), (-.12, 2.25, .11), (-.22, 2.65, .09), (-.18, 3.0, .04)]
+SOBRE_O_DORSO = [(.15, 2.05, .14), (-.08, 2.35, .18), (0, 2.68, .22), (.28, 2.78, .22), (.5, 2.58, .15), (.56, 2.42, .06)]  # pluma
+boca = lambda h, larg, cai: [(0, h), (0, h - .1), (larg * .5, h - .1 - cai * .35), (larg, h - .1 - cai)]
+
+RACAS |= {
+    # --- pelo curto
+    'basset': molde(1.72, .33, .48, (.12, 3.22, .85, .74, .42, .76, .27, .52, .24), ('caida', .30, .60, .25, 1.25), [(.15, 1.95, .14), (-.2, 2.12, .12), (-.5, 2.5, .09), (-.58, 2.95, .04)], dobra=.12, grossura=1.6, nariz=.1, olho=.05),
+    # cotovelo na metade da altura; cabeça dividida ao meio pelo degrau (FCI 161)
+    'beagle': molde(1.08, .47, .42, (.02, 3.24, .62, .54, .42, .75, .25, .43, .26), ('caida', .35, .66, .23, .85), RABO_ALTO, grossura=1.2, nariz=.09, olho=.065),
+    # quadrado; peito = metade da altura; focinho : crânio = 1 : 2 (FCI 144)
+    'boxer': molde(1.0, .5, .42, (.02, 3.36, .64, .32, .45, .84, .36, .58, .27), ('caida', .40, .88, .18, .48), RABO_ALTO, dobra=.3, pescoco=(.46, .33), nariz=.095, olho=.06, tracos=[boca(2.88, .30, .28)]),
+    # corpo um pouco mais longo que a altura; peito logo abaixo do cotovelo; cara curta (FCI 101)
+    'bulldog-frances': molde(1.05, .42, .62, (-.42, 3.36, .72, .17, .60, 1.0, .42, .56, .36), ('em_pe', .20, .50, 1), [(.12, 1.92, .13), (-.06, 1.82, .09), (-.12, 1.72, .04)], dobra=.25, pescoco=(.60, .50), grossura=1.5, nariz=.11, olho=.10,
+                             tracos=[boca(2.80, .38, .30), [(0, 3.10), (.14, 3.13), (.27, 3.08)]]),
+    # focinho e crânio iguais; cauda até o jarrete, sem gancho (FCI 111)
+    'golden': molde(1.1, .45, .50, (.03, 3.24, .64, .56, .44, .78, .26, .46, .27), ('caida', .36, .76, .22, .58), [(.12, 1.98, .13), (-.25, 1.86, .21), (-.65, 1.66, .27), (-1.0, 1.52, .19), (-1.2, 1.5, .04)], pescoco=(.60, .47), grossura=1.25, nariz=.095),
+    # cauda de lontra: muito grossa na base, sem franja (FCI 122)
+    'labrador': molde(1.1, .46, .48, (.03, 3.22, .64, .52, .46, .78, .28, .46, .25), ('caida', .34, .80, .19, .48), [(.12, 1.98, .19), (-.25, 1.88, .165), (-.7, 1.75, .115), (-1.05, 1.68, .04)], pescoco=(.50, .38), grossura=1.25, nariz=.095),
+    # corpo até 15% mais longo; peito 50% da altura; focinho : crânio = 1 : 1,5 (FCI 147)
+    'rottweiler': molde(1.13, .49, .60, (.0, 3.32, .74, .48, .55, .90, .34, .54, .27), ('caida', .38, .90, .19, .46), [(.12, 1.99, .15), (-.25, 1.97, .13), (-.65, 1.92, .10), (-1.0, 1.95, .04)], dobra=.12, pescoco=(.64, .52), grossura=1.5, nariz=.1, tracos=[boca(2.90, .26, .16)]),
+    # --- pelo longo (aparado: pelo até o chão esconderia as patas e a cadeira)
+    # crânio e focinho iguais; corpo pouco mais longo que a altura; cauda baixa com a ponta para cima (FCI 297)
+    'border': molde(1.12, .46, .50, (.02, 3.22, .60, .52, .41, .74, .21, .38, .24), ('em_pe', .16, .40, .3), [(.1, 1.9, .14), (-.15, 1.55, .19), (-.3, 1.1, .22), (-.55, .8, .18), (-.85, .85, .05)], pescoco=(.64, .52), grossura=1.2, nariz=.085),
+    # da cernelha à cauda = altura; focinho quadrado; orelha baixa que chega ao nariz (FCI 5)
+    'cocker': molde(1.15, .43, .47, (.0, 3.30, .60, .52, .43, .80, .27, .48, .28), ('caida', .34, .58, .28, .98), [(.12, 2.0, .13), (-.2, 2.0, .15), (-.55, 1.98, .14), (-.85, 1.95, .05)], dobra=.15, pescoco=(.48, .36), grossura=1.5, nariz=.095, olho=.07),
+    # focinho : crânio = 3 : 5; orelha em pé, ponta arredondada (FCI 39)
+    'corgi': molde(1.42, .35, .55, (.0, 3.30, .74, .45, .50, .84, .22, .40, .30), ('em_pe', .22, .55, .55), [(.12, 1.98, .15), (-.2, 1.82, .22), (-.55, 1.6, .22), (-.85, 1.45, .06)], dobra=.12, pescoco=(.62, .50), grossura=1.4, nariz=.085, olho=.065),
+    # mais longo que alto; focinho = 1/3 da cabeça; cauda sobre o dorso (FCI 227)
+    'lhasa': molde(1.2, .41, .55, (-.22, 3.32, .70, .34, .52, .86, .30, .46, .28), ('caida', .36, .80, .27, .95), SOBRE_O_DORSO, dobra=.08, pescoco=(.56, .46), grossura=1.75, nariz=.09, olho=.07,
+                   tufos=[(.17, .92, 2.72, (.20, .24, .16)), (0, .86, 2.52, (.20, .24, .16))]),
+    # cabeça larga e redonda, focinho muito curto; cauda na altura do crânio (FCI 208)
+    'shih-tzu': molde(1.18, .41, .56, (-.36, 3.38, .74, .20, .60, 1.0, .36, .48, .38), ('caida', .36, .78, .28, .95), [(f, h + .15, r) for f, h, r in SOBRE_O_DORSO], dobra=.08, pescoco=(.58, .48), grossura=1.75, nariz=.09, olho=.10,
+                      tufos=[(.20, .88, 2.76, (.22, .20, .16)), (0, .82, 2.55, (.24, .20, .18)), (0, .30, 3.42, (.16, .18, .18))]),
+    # corpo compacto, dorso reto; cabeça pequena; orelha em V em pé (FCI 86)
+    'yorkshire': molde(1.05, .40, .52, (-.20, 3.30, .62, .32, .50, .88, .26, .42, .28), ('em_pe', .15, .36, .1), [(.12, 2.02, .13), (-.10, 2.25, .19), (-.20, 2.55, .20), (-.12, 2.82, .07)], dobra=.08, pescoco=(.54, .46), grossura=1.7, nariz=.085, olho=.085,
+                       tufos=[(.17, .84, 2.74, (.18, .22, .19)), (0, .74, 2.52, (.20, .24, .22)), (.43, .42, 2.62, (.12, .24, .42)), (0, .36, 3.34, (.13, .17, .15))]),
 }
 
 # patas do Shiba: (h, f - f da junta, meia profundidade, meia largura, x)
@@ -127,17 +199,15 @@ def modelar(r, pasta):
         f'_cauda = {contas(r["cauda"])}\n'
         f'_pf = {pata(FRENTE, r["f_ombro"], g, r["x_pata"])}\n'
         f'_pt = {pata(TRAS, r["f_quadril"], g, r["x_pata"])}\n'
-        '_patas = union([_pf, _pf | mirror(x), _pt, _pt | mirror(x)])\n'
         '_frente = _pescoco | smooth_add(_cabeca, 0.10, 0.03)\n'
         '_a = _tronco | smooth_add(_frente, 0.22, 0.03)\n'
-        '_b = _a | smooth_add(_patas, 0.14, 0.03)\n'
+        '_b = _a' + ''.join(f' | smooth_add({q}, 0.14, 0.03)' for q in ('_pf', '_pf | mirror(x)', '_pt', '_pt | mirror(x)')) + '\n'
         'corpo = _b | smooth_add(_cauda, 0.08, 0.03) | decimate(faces=5000)\n'
     )
     (pasta / 'cao.sculta').write_text(script)
     saida = pasta / 'cao.glb'
     ok = subprocess.run(['sculta', 'eval', '--strict', '--out', str(saida), str(pasta / 'cao.sculta')], capture_output=True, text=True)
-    print(ok.stdout[-300:], ok.stderr[-600:])
-    ok.check_returncode()
+    if ok.returncode: sys.exit(ok.stdout + ok.stderr)
     j, bin_ = ler(saida)
     p = j['meshes'][0]['primitives'][0]
     corpo = soldar(acessor(j, bin_, p['attributes']['POSITION']).astype(float), acessor(j, bin_, p['indices']).reshape(-1, 3).astype(int))
@@ -207,21 +277,23 @@ def bola(c, raio, achata=(1, 1, 1), n=10):
     return tubo_de_aneis(np.array(c) + a * raio * np.array(achata))
 
 
+def superficie(v, f, eixo, p, q):
+    """Maior coordenada da malha no `eixo` (0 = lado, 2 = frente) sobre o ponto (p, q) dos outros dois."""
+    i, j = [k for k in range(3) if k != eixo]
+    a, b, c = (v[f[:, k]] for k in range(3))
+    det = (b[:, j] - c[:, j]) * (a[:, i] - c[:, i]) + (c[:, i] - b[:, i]) * (a[:, j] - c[:, j])
+    det[abs(det) < 1e-12] = np.inf
+    l1 = ((b[:, j] - c[:, j]) * (p - c[:, i]) + (c[:, i] - b[:, i]) * (q - c[:, j])) / det
+    l2 = ((c[:, j] - a[:, j]) * (p - c[:, i]) + (a[:, i] - c[:, i]) * (q - c[:, j])) / det
+    ok = (l1 >= -1e-6) & (l2 >= -1e-6) & (l1 + l2 <= 1 + 1e-6) & np.isfinite(det)
+    return (l1 * a[:, eixo] + l2 * b[:, eixo] + (1 - l1 - l2) * c[:, eixo])[ok].max()
+
+
 def traco(pts, v, f, raio=.016, n=14):
     """Linha preta sobre o rosto: cada (x, h) vai para o ponto mais à frente da malha."""
     p = np.array(pts, float)
     s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
-    q = PchipInterpolator(s, p)(np.linspace(0, s[-1], n))
-    a, b, c = (v[f[:, k]] for k in range(3))
-    det = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1])
-    det[abs(det) < 1e-12] = np.inf
-    aneis = []
-    for x, h in q:
-        l1 = ((b[:, 1] - c[:, 1]) * (x - c[:, 0]) + (c[:, 0] - b[:, 0]) * (h - c[:, 1])) / det
-        l2 = ((c[:, 1] - a[:, 1]) * (x - c[:, 0]) + (a[:, 0] - c[:, 0]) * (h - c[:, 1])) / det
-        ok = (l1 >= -1e-6) & (l2 >= -1e-6) & (l1 + l2 <= 1 + 1e-6) & np.isfinite(det)
-        aneis.append((x, h, (l1 * a[:, 2] + l2 * b[:, 2] + (1 - l1 - l2) * c[:, 2])[ok].max()))
-    aneis = np.array(aneis)
+    aneis = np.array([(x, h, superficie(v, f, 2, x, h)) for x, h in PchipInterpolator(s, p)(np.linspace(0, s[-1], n))])
     t = np.gradient(aneis, axis=0)
     t /= np.linalg.norm(t, axis=1)[:, None]
     u = np.cross(t, [0, 0, 1.]); u /= np.linalg.norm(u, axis=1)[:, None]
@@ -316,6 +388,11 @@ def gravar(nome, r):
         for m, n in enumerate(nomes): w[:, juntas.index(n)] = np.clip(1 - abs(k * 4 - m), 0, 1)
         partes['Main'].append((v, f, w))
         x, fo, h, ra = r['olho']
+        if x is None: x = superficie(corpo, faces, 0, h, fo) - .15 * ra
+        for tx, tf, th, eixos in r.get('tufos', []):  # bigode, barba, topete: f a partir da nuca
+            if tx or sg > 0:
+                v, f = bola((sg * tx, th, r['cabeca'][0][0] + tf), 1, (eixos[0], eixos[2], eixos[1]), 14)
+                partes['Main'].append((v, f, np.tile(cab, (len(v), 1))))
         v, f = bola((sg * x, h, fo), ra, (.6, 1, 1))
         partes['Black'].append((v, f, np.tile(cab, (len(v), 1))))
         for t in r.get('tracos', []):
@@ -374,6 +451,13 @@ def gravar(nome, r):
     js = json.dumps(doc, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4)
     arq = MODELOS / f'{nome}.glb'
     arq.write_bytes(struct.pack('<4sII', b'glTF', 2, 28 + len(js) + len(bin_)) + struct.pack('<I4s', len(js), b'JSON') + js + struct.pack('<I4s', len(bin_), b'BIN\0') + bin_)
+    # as mesmas contas de medir() em Cao3D.tsx, para o `prop` de src/data/racas.ts
+    zo, zq = P['FrontShoulder.L'][2], P['BackLeg.L'][2]
+    tr = corpo[(corpo[:, 2] >= zq) & (corpo[:, 2] <= zo)]
+    u, lg = (zo - tr[:, 2]) / (zo - zq), np.ptp(tr[:, 0])
+    fundo = lambda a, b: tr[(abs(tr[:, 0]) < .08 * lg) & (u > a) & (u < b), 1].min()
+    costas = tr[u >= .35, 1].max()
+    print('  prop:', [round(float(q / costas), 2) for q in (fundo(.7, .9), fundo(.1, .3), zo - zq, lg)])
     print(f'{nome}: {len(corpo)} vértices no corpo, {arq.stat().st_size / 1024:.0f} KB')
 
 

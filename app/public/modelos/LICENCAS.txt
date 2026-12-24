@@ -4,9 +4,9 @@ https://creativecommons.org/publicdomain/zero/1.0/
 shiba.glb
   "Shiba Inu" por Quaternius (Animated Animal Pack), CC0 1.0.
   Origem: https://poly.pizza/m/y4wdQpg767
-  Baixado sem modificação em 2026-11-20.
+  Baixado em 2026-11-20. Modificação: ficaram só as animações Idle, Idle_2 e Walk.
 
-dachshund.glb, pastor-alemao.glb, pug.glb
+Demais arquivos .glb (um por raça)
   Formas próprias do Rodante, geradas por scripts/racas.py com a Sculta.
   Esqueleto e animações vêm do shiba.glb acima (Quaternius, CC0 1.0).
 

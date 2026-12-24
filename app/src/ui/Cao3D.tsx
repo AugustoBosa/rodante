@@ -10,7 +10,7 @@ import { movimentoReduzido } from './tela'
 
 // Shiba Inu de Quaternius (CC0), ver public/modelos/LICENCAS.txt.
 // As raças em COM_MODELO têm arquivo próprio, feito por scripts/racas.py com os ossos e animações dele.
-export const COM_MODELO = ['dachshund', 'pastor-alemao', 'pug']
+export const COM_MODELO = ['basset', 'beagle', 'border', 'boxer', 'bulldog-frances', 'cocker', 'corgi', 'dachshund', 'golden', 'labrador', 'lhasa', 'pastor-alemao', 'pug', 'rottweiler', 'shih-tzu', 'yorkshire']
 const urlCao = (raca = '') => {
   const r = raca.replace(/-mini$/, '') // miniatura: mesmas proporções, outra escala
   return `${import.meta.env.BASE_URL}modelos/${COM_MODELO.includes(r) ? r : 'shiba'}.glb`
@@ -68,7 +68,7 @@ function medir(cena: Object3D): Ref {
   // fundo do tronco na linha do meio (entre as patas), num trecho de X: axila, barriga, prega da coxa
   const larg = Math.max(...ys) - Math.min(...ys)
   const fundo = (de: number, ate: number) =>
-    Math.min(...tronco.filter((p) => Math.abs(p.y - cy) < larg * 0.18 && p.x > ombro.x + comp * de && p.x < ombro.x + comp * ate).map((p) => p.z)) - z0
+    Math.min(...tronco.filter((p) => Math.abs(p.y - cy) < larg * 0.08 && p.x > ombro.x + comp * de && p.x < ombro.x + comp * ate).map((p) => p.z)) - z0
   const r: Ref = {
     yaw: yaw.rotation.z,
     desloc: [-ombro.x, -cy, -z0],

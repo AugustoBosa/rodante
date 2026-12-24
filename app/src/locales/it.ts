@@ -289,6 +289,7 @@ const catalogo: Record<string, string> = {
   "Confirm to generate the design": "Conferma per generare il progetto",
   "The blue tape shows where to measure. The dog resizes with your numbers.": "Il metro blu mostra dove misurare. Il cane cambia dimensione con i tuoi numeri.",
   "The blue tape shows where to measure.": "Il metro blu mostra dove misurare.",
+  "Preview: missing measurements are estimated from the breed.": "Anteprima: le misure mancanti sono stimate in base alla razza.",
   "Preview: missing measurements use an example dog.": "Anteprima: le misure mancanti usano un cane di esempio.",
   "Steps": "Passaggi",
   "Step {v} of {length}: ": "Passaggio {v} di {length}: ",
