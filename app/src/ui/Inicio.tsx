@@ -1,17 +1,15 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { ArrowRight, Check, Dog, Printer, Ruler, Stethoscope, Users, X } from 'lucide-react'
 import { Miniatura } from './Miniatura'
 import { gravarRascunho, lerRascunho } from '../store'
 import { ir } from '../rota'
-import { formatoNumero, tr } from '../i18n'
-import { computeDesign, LETRA_TIPO, TIPOS } from '../model/design'
-import { comprados, cortes, montagem } from '../model/bom'
+import { tr } from '../i18n'
+import { LETRA_TIPO, TIPOS } from '../model/design'
 import type { TipoCadeira } from '../model/types'
 import { projetoProvisorio } from './exemplo'
-import { movimentoReduzido, tem3D, useVisivel } from './tela'
+import { tem3D, useVisivel } from './tela'
 
 const PalcoProjeto = lazy(() => import('./PalcoProjeto'))
-const PecasVitrine = lazy(() => import('./PecasVitrine'))
 
 const REGRAS: { sim: boolean; titulo: string; texto: string }[] = [
   { sim: true, titulo: tr('Fale com um veterinário antes', 'Talk to a vet first'), texto: tr('A cadeira certa depende do diagnóstico.', 'The right cart depends on the diagnosis.') },
@@ -22,51 +20,11 @@ const REGRAS: { sim: boolean; titulo: string; texto: string }[] = [
   { sim: false, titulo: tr('Esquecer a revisão', 'Skipping the check-up'), texto: tr('Use porca autotravante e inspecione as peças toda semana.', 'Use lock nuts and inspect the parts every week.') },
 ]
 
-/** 0 → 1 conforme a seção passa pela tela (para montar a cadeira com a rolagem). */
-function useRolagem(ref: React.RefObject<HTMLElement | null>) {
-  const [p, setP] = useState(0)
-  useEffect(() => {
-    let raf = 0
-    const medir = () => {
-      raf = 0
-      const el = ref.current
-      if (!el) return
-      const r = el.getBoundingClientRect()
-      setP(Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - innerHeight))))
-    }
-    const pedir = () => (raf ||= requestAnimationFrame(medir))
-    addEventListener('scroll', pedir, { passive: true })
-    addEventListener('resize', pedir)
-    medir()
-    return () => {
-      removeEventListener('scroll', pedir)
-      removeEventListener('resize', pedir)
-      cancelAnimationFrame(raf)
-    }
-  }, [ref])
-  return p
-}
-
 export function Inicio() {
   const temRascunho = !!lerRascunho()
   const [tipo, setTipo] = useState<TipoCadeira>('traseira')
   const p = useMemo(() => projetoProvisorio(tipo), [tipo])
-  const d = useMemo(() => computeDesign(p), [p])
-  const passos = useMemo(() => montagem(p, d), [p, d])
-  const tubos = useMemo(() => cortes(d), [d])
-  const maior = Math.max(...tubos.map((t) => t.comprimento))
-
   const [capa, capaVisivel] = useVisivel<HTMLDivElement>('0px')
-  const [inventario, inventarioPerto] = useVisivel<HTMLElement>('600px')
-  const [cadLigado, setCadLigado] = useState(false)
-  if (inventarioPerto && !cadLigado) setCadLigado(true) // liga uma vez e não desliga
-
-  const secaoMontagem = useRef<HTMLElement>(null)
-  const [palcoMontagem, montagemVisivel] = useVisivel<HTMLDivElement>('0px')
-  const prog = useRolagem(secaoMontagem)
-  const reduzido = movimentoReduzido()
-  const passoAtivo = reduzido ? passos.length - 1 : Math.min(passos.length - 1, Math.floor(prog * passos.length))
-  const explodir = reduzido ? 0 : Math.max(0, 1 - prog * 1.25)
 
   function comecar() {
     gravarRascunho({ ...(lerRascunho() ?? {}), tipo })
@@ -115,7 +73,7 @@ export function Inicio() {
           </p>
           {tem3D ? (
             <Suspense fallback={<div className="cena">{miniaturaGrande}</div>}>
-              <PalcoProjeto p={p} andar ligarCad={cadLigado} ativo={capaVisivel} folga={0.88} inicial="tras" />
+              <PalcoProjeto p={p} andar ativo={capaVisivel} folga={0.88} inicial="tras" />
             </Suspense>
           ) : (
             <div className="cena">{miniaturaGrande}</div>
@@ -137,80 +95,6 @@ export function Inicio() {
             <b>×1</b> <Printer className="ico" aria-hidden="true" /> {tr('impressora 3D ou serviço de impressão', '3D printer or print service')}
           </span>
         </div>
-      </section>
-
-      <section className="secao" ref={inventario} aria-labelledby="inv-titulo">
-        <header>
-          <h2 id="inv-titulo">{tr('Tudo o que entra na cadeira, contado.', 'Everything that goes into the cart, counted.')}</h2>
-          <p>
-            {tr(
-              'Peças e cortes reais da cadeira {v} do cão de exemplo. Com as medidas do seu cão, tudo muda de tamanho.',
-              `Real parts and cuts of the example dog's {v} cart. With your dog's measurements, everything resizes.`, { v: TIPOS.find((t) => t.id === tipo)!.nome.toLowerCase() },
-            )}
-          </p>
-        </header>
-        {tem3D ? (
-          <Suspense fallback={null}>
-            <PecasVitrine d={d} ligar={cadLigado} />
-          </Suspense>
-        ) : (
-          <ul className="inventario" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-            {d.pecas.map((pc) => (
-              <li key={pc.chave} className="item-peca" style={{ gridTemplateRows: 'auto' }}>
-                <div className="legenda">
-                  <span className="qtd" style={{ position: 'static' }}>×{pc.qtd}</span>
-                  <h3>{pc.nome}</h3>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-        <h3 className="sub-inventario">{tr('Comprado pronto', 'Bought ready-made')}</h3>
-        <ul className="comprados">
-          {comprados(p, d).map((l) => (
-            <li key={l.item}>
-              <b>{l.un === 'm' ? `${formatoNumero(l.qtd)} m` : `×${l.qtd}`}</b>
-              <span>
-                <strong>{l.item}</strong>
-                <small>{l.especificacao}</small>
-              </span>
-            </li>
-          ))}
-        </ul>
-        <h3 className="sub-inventario">{tr('Cortes de tubo, em escala', 'Tube cuts, to scale')}</h3>
-        <div className="cortes" aria-label={tr('Cortes de tubo, desenhados em escala', 'Tube cuts, drawn to scale')}>
-          {tubos.map((t) => (
-            <div key={t.nome + t.comprimento} className="corte">
-              <span>{t.nome}</span>
-              <span className="corte-mm">
-                {t.comprimento} mm <small>×{t.qtd}</small>
-              </span>
-              <span className="barra">
-                <span className="tubo-desenho" style={{ width: `${(t.comprimento / maior) * 100}%` }} />
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="montagem-rolagem" ref={secaoMontagem} aria-labelledby="mont-titulo">
-        <div className="palco" ref={palcoMontagem}>
-          <h2 className="titulo-palco" id="mont-titulo">{tr('Monte em {length} passos', 'Build it in {length} steps', { length: passos.length })}</h2>
-          {tem3D ? (
-            <Suspense fallback={null}>
-              <PalcoProjeto p={p} ligarCad={cadLigado} explodir={explodir} cao={passoAtivo === passos.length - 1} ativo={montagemVisivel} folga={1.2} />
-            </Suspense>
-          ) : (
-            <div className="cena">{miniaturaGrande}</div>
-          )}
-        </div>
-        <ol className="passos">
-          {passos.map((t, i) => (
-            <li key={t} className="passo" data-ativo={i === passoAtivo}>
-              <p>{t}</p>
-            </li>
-          ))}
-        </ol>
       </section>
 
       <section className="secao" aria-labelledby="regras-titulo">

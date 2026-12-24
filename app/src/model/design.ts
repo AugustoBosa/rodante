@@ -4,6 +4,7 @@ import type { Alerta, Design, Junta, Medidas, PecaLista, Projeto, SpecPeca, Tipo
 import {
   DIFERENCA_PERNAS_MAX,
   FITA_L,
+  FOLGAS_CUPOM,
   FOLGA_LATERAL_MIN_CM,
   GARUPA_FRACAO,
   LIMITE_PESO_KG,
@@ -31,7 +32,7 @@ export function anguloMinimo(s: SpecPeca): number {
 
 /** Distância do centro da conexão até onde o tubo encosta. */
 export function recuo(s: SpecPeca): number {
-  if (s.tipo === 'ponteira' || s.tipo === 'clipSela') return 0
+  if (s.tipo === 'ponteira' || s.tipo === 'clipSela' || s.tipo === 'cupom') return 0
   if (s.tipo === 'suporteEixo') return (s.eixoD + s.folga) / 2 + s.parede + BATENTE
   const meio = (anguloMinimo(s) / 2) * (Math.PI / 180)
   return (meio >= Math.PI / 2 - 1e-9 ? 0 : raioInterno(s) / Math.tan(meio)) + BATENTE
@@ -55,11 +56,15 @@ export const NOMES_PECA: Record<SpecPeca['tipo'], string> = {
   suporteEixo: tr('Suporte do eixo', 'Axle mount'),
   ponteira: tr('Ponteira com passador', 'End cap with strap slot'),
   clipSela: tr('Clip da sela', 'Saddle clip'),
+  cupom: tr('Peça de teste', 'Test part'),
 }
 
 export function nomePeca(s: SpecPeca): string {
   return 'angulo' in s ? `${NOMES_PECA[s.tipo]} ${s.angulo}°` : NOMES_PECA[s.tipo]
 }
+
+/** Peça de teste para o tubo e a parede do projeto (a folga vem dos anéis, não do ajuste atual). */
+export const specCupom = (p: Projeto): SpecPeca => ({ tipo: 'cupom', folgas: FOLGAS_CUPOM, tuboD: p.materiais.tuboD, parede: p.ajustes.paredeConexao, folga: 0, profundidade: 0, parafusoD: 0 })
 
 export function validarCampo(campo: keyof typeof LIMITES, v: number): string | null {
   const [min, max] = LIMITES[campo]
@@ -166,54 +171,56 @@ export function computeDesign(p: Projeto): Design {
   const tubos: Tubo[] = []
   const juntas: Junta[] = []
   const curtos: string[] = []
-  const tubo = (nome: string, A: V3, B: V3, sA: SpecPeca, sB: SpecPeca) => {
+  const tubo = (id: string, nome: string, A: V3, B: V3, sA: SpecPeca, sB: SpecPeca) => {
     const d = dist(A, B)
     const u = scale(sub(B, A), 1 / (d || 1))
     const rA = recuo(sA)
     const rB = recuo(sB)
-    tubos.push({ nome, a: add(A, scale(u, rA)), b: sub(B, scale(u, rB)), comprimento: round(d - rA - rB) })
+    tubos.push({ id, nome, a: add(A, scale(u, rA)), b: sub(B, scale(u, rB)), comprimento: round(d - rA - rB) })
     if (d - alcance(sA) - alcance(sB) < G - 0.01) curtos.push(nome)
   }
   /** Conexão na ponta do trilho: ponteira (tubo sai para dentro) ou cotovelo virando para o outro lado. */
-  const juntaPonta = (spec: SpecPeca, x: number, y: number, dentro: 1 | -1): Junta =>
+  const juntaPonta = (id: string, spec: SpecPeca, x: number, y: number, dentro: 1 | -1): Junta =>
     spec.tipo === 'ponteira'
-      ? { spec, pos: [x, y, H], ex: [0, 0, 1], ey: [0, dentro, 0] }
-      : { spec, pos: [x, y, H], ex: [dentro, 0, 0], ey: [0, Math.sign(-y), 0] }
+      ? { id, spec, pos: [x, y, H], ex: [0, 0, 1], ey: [0, dentro, 0] }
+      : { id, spec, pos: [x, y, H], ex: [dentro, 0, 0], ey: [0, Math.sign(-y), 0] }
   /** Clip da sela centrado em x (origem na borda do clip, Z local = +X). */
-  const juntaClip = (x: number, y: number): Junta => ({ spec: clip, pos: [x - cl / 2, y, H], ex: [0, 0, 1], ey: [0, -1, 0] })
+  const juntaClip = (id: string, x: number, y: number): Junta => ({ id, spec: clip, pos: [x - cl / 2, y, H], ex: [0, 0, 1], ey: [0, -1, 0] })
 
-  for (const [lado, y] of [[tr('esq', 'left'), -yC], [tr('dir', 'right'), yC]] as const) {
+  for (const [l, lado, y] of [['E', tr('esq', 'left'), -yC], ['D', tr('dir', 'right'), yC]] as const) {
     // paradas ao longo do trilho, em ordem de X
-    const paradas: { x: number; spec: SpecPeca }[] = [
+    const paradas: { x: number; spec: SpecPeca; eixo?: number }[] = [
       { x: 0, spec: pontaFrente },
-      ...eixos.flatMap((e) => [{ x: e.x, spec: te90 }, ...(temDiagonal ? [{ x: e.x + e.s * span, spec: te45 }] : [])]),
+      ...eixos.flatMap((e, n) => [{ x: e.x, spec: te90, eixo: n }, ...(temDiagonal ? [{ x: e.x + e.s * span, spec: te45, eixo: n }] : [])]),
       { x: xFim, spec: pontaTras },
     ].sort((a, b) => a.x - b.x)
     paradas.forEach((pa, i) => {
-      if (i > 0) tubo(`${tr('Trilho', 'Rail')} ${i} (${lado})`, [paradas[i - 1].x, y, H], [pa.x, y, H], paradas[i - 1].spec, pa.spec)
+      // o trecho entre os dois tês do mesmo eixo é um lado do triângulo da diagonal
+      const tri = i > 0 && pa.eixo !== undefined && pa.eixo === paradas[i - 1].eixo
+      if (i > 0) tubo(tri ? `${l}-trilhotri-${pa.eixo}` : `${l}-trilho-${i}`, `${tr('Trilho', 'Rail')} ${i} (${lado})`, [paradas[i - 1].x, y, H], [pa.x, y, H], paradas[i - 1].spec, pa.spec)
     })
-    juntas.push(juntaPonta(pontaFrente, 0, y, 1), juntaPonta(pontaTras, xFim, y, -1))
-    for (const e of eixos) {
+    juntas.push(juntaPonta(`${l}-ponta-f`, pontaFrente, 0, y, 1), juntaPonta(`${l}-ponta-t`, pontaTras, xFim, y, -1))
+    for (const [n, e] of eixos.entries()) {
       const E: V3 = [e.x, y, H]
       const S: V3 = [e.x, y, R]
       if (temDiagonal) {
         const D: V3 = [e.x + e.s * span, y, H]
         const P: V3 = [e.x, y, z1]
-        tubo(`${tr('Perna superior', 'Upper leg')}${e.nome} (${lado})`, E, P, te90, te45)
-        tubo(`${tr('Perna inferior', 'Lower leg')}${e.nome} (${lado})`, P, S, te45, sup)
-        tubo(`${tr('Diagonal', 'Brace')}${e.nome} (${lado})`, D, P, te45, te45)
-        juntas.push({ spec: te45, pos: D, ex: [-e.s, 0, 0], ey: [0, 0, -1] }, { spec: te45, pos: P, ex: [0, 0, 1], ey: [e.s, 0, 0] })
-      } else tubo(`${tr('Perna', 'Leg')}${e.nome} (${lado})`, E, S, te90, sup)
-      juntas.push({ spec: te90, pos: E, ex: [1, 0, 0], ey: [0, 0, -1] }, { spec: sup, pos: S, ex: [1, 0, 0], ey: [0, 1, 0] })
+        tubo(`${l}-pernasup-${n}`, `${tr('Perna superior', 'Upper leg')}${e.nome} (${lado})`, E, P, te90, te45)
+        tubo(`${l}-perna-${n}`, `${tr('Perna inferior', 'Lower leg')}${e.nome} (${lado})`, P, S, te45, sup)
+        tubo(`${l}-diag-${n}`, `${tr('Diagonal', 'Brace')}${e.nome} (${lado})`, D, P, te45, te45)
+        juntas.push({ id: `${l}-te45t-${n}`, spec: te45, pos: D, ex: [-e.s, 0, 0], ey: [0, 0, -1] }, { id: `${l}-te45p-${n}`, spec: te45, pos: P, ex: [0, 0, 1], ey: [e.s, 0, 0] })
+      } else tubo(`${l}-perna-${n}`, `${tr('Perna', 'Leg')}${e.nome} (${lado})`, E, S, te90, sup)
+      juntas.push({ id: `${l}-te90-${n}`, spec: te90, pos: E, ex: [1, 0, 0], ey: [0, 0, -1] }, { id: `${l}-suporte-${n}`, spec: sup, pos: S, ex: [1, 0, 0], ey: [0, 1, 0] })
       // clips da sela, um de cada lado da perna do cão: logo depois das peças do eixo (para dentro)
       // e no meio do trecho livre entre o eixo e a ponta (para fora)
       const ponta = e.s === -1 ? xFim : 0
       const aPonta = alcance(e.s === -1 ? pontaTras : pontaFrente)
-      juntas.push(juntaClip(e.x + e.s * (interno + G + cl / 2), y), juntaClip((e.x - e.s * a90 + ponta + e.s * aPonta) / 2, y))
+      juntas.push(juntaClip(`${l}-clip-${n}-i`, e.x + e.s * (interno + G + cl / 2), y), juntaClip(`${l}-clip-${n}-x`, (e.x - e.s * a90 + ponta + e.s * aPonta) / 2, y))
     }
   }
-  if (pontaFrente.tipo === 'cotovelo') tubo(tr('Barra dianteira', 'Front crossbar'), [0, -yC, H], [0, yC, H], cot, cot)
-  if (pontaTras.tipo === 'cotovelo') tubo(tr('Barra traseira', 'Rear crossbar'), [xFim, -yC, H], [xFim, yC, H], cot, cot)
+  if (pontaFrente.tipo === 'cotovelo') tubo('barra-f', tr('Barra dianteira', 'Front crossbar'), [0, -yC, H], [0, yC, H], cot, cot)
+  if (pontaTras.tipo === 'cotovelo') tubo('barra-t', tr('Barra traseira', 'Rear crossbar'), [xFim, -yC, H], [xFim, yC, H], cot, cot)
 
   if (H - R <= 0 || curtos.length || semLugarClip)
     alertas.push({
@@ -260,7 +267,7 @@ export function computeDesign(p: Projeto): Design {
   alertas.push(
     { nivel: 'info', texto: tr('Avaliação de veterinário ou fisioterapeuta é obrigatória antes do uso.', 'A vet or physiotherapist assessment is required before use.') },
     { nivel: 'info', texto: tr('Comece com o quadro mais baixo: {v} devem tocar o chão. Ajuste aos poucos.', 'Start with the frame low: {v} must touch the ground. Adjust gradually.', { v: PATAS[p.tipo] }) },
-    { nivel: 'info', texto: tr('Use porca autotravante (ou trava química) no eixo e nos parafusos. Inspecione toda semana.', 'Use lock nuts (or threadlocker) on the axle and bolts. Inspect every week.') },
+    { nivel: 'info', texto: tr('Use porca autotravante no eixo e nos parafusos. Não use trava química: ela pode trincar o plástico das conexões. Inspecione toda semana.', 'Use lock nuts on the axle and bolts. Do not use threadlocker: it can crack the plastic connectors. Inspect every week.') },
     { nivel: 'info', texto: tr('Primeiros usos curtos (5–10 min) e sempre supervisionados.', 'Keep first sessions short (5–10 min) and always supervised.') },
   )
 
@@ -275,7 +282,7 @@ export function computeDesign(p: Projeto): Design {
   return {
     tubos,
     juntas,
-    rodas: eixos.flatMap((e) => [-1, 1].map((s) => ({ pos: [e.x, s * yRoda, R] as V3, d: m.rodaD, largura: m.rodaLargura }))),
+    rodas: eixos.flatMap((e, n) => ([-1, 1] as const).map((s) => ({ id: `${s < 0 ? 'E' : 'D'}-roda-${n}`, pos: [e.x, s * yRoda, R] as V3, d: m.rodaD, largura: m.rodaLargura }))),
     pecas: [...mapa.values()],
     alertas,
     cotas: {

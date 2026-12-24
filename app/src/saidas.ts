@@ -1,6 +1,7 @@
 import { strToU8, zipSync } from 'fflate'
 import type { Design, PecaLista, Projeto } from './model/types'
-import { bom, cortes, csv, montagem } from './model/bom'
+import { bom, cortes, csv } from './model/bom'
+import { passos } from './model/passos'
 import { TIPOS } from './model/design'
 import { dataHoraLocal, idioma, tr } from './i18n'
 
@@ -29,9 +30,11 @@ export const DICA_IMPRESSAO: Record<PecaLista['spec']['tipo'], string> = {
   suporteEixo: tr('Em pé, base plana na mesa. Sem suporte.', 'Standing, flat base on the bed. No supports.'),
   ponteira: tr('Boca para baixo, passador para cima.', 'Opening down, strap slot up.'),
   clipSela: tr('Em pé. PETG ou TPU (mais flexível para encaixar).', 'Standing. PETG or TPU (more flexible to snap on).'),
+  cupom: tr('Deitada, como vem. Sem suporte.', 'Flat, as it comes. No supports.'),
 }
 
-const ARQ = {
+export const ARQ = {
+  cupom: tr('00_peca-de-teste.stl', '00_test-part.stl'),
   bom: tr('lista-de-materiais.csv', 'bill-of-materials.csv'),
   cortes: tr('cortes.csv', 'cuts.csv'),
   conjunto: tr('conjunto-montado.step', 'assembly.step'),
@@ -70,7 +73,7 @@ function leiaMe(p: Projeto, d: Design): string {
     ...d.pecas.map((pc) => `  ${pc.nome} ×${pc.qtd}: ${DICA_IMPRESSAO[pc.spec.tipo]}`),
     '',
     tr('MONTAGEM', 'ASSEMBLY'),
-    ...montagem(p, d).map((m, i) => `  ${i + 1}. ${m}`),
+    ...passos(p, d).flatMap((x, i) => [`  ${i + 1}. ${x.titulo}: ${x.texto}`, ...(x.alerta ? [`     ! ${x.alerta}`] : [])]),
     '',
     tr(
       'Arquivos: stl/ (para imprimir), step/ (para CAD, inclui o conjunto montado), {bom}, {cortes}, projeto.json (reabra em "Meus projetos" > Importar).',
@@ -86,6 +89,7 @@ export async function pacoteZip(p: Projeto, d: Design, stls: Record<string, Blob
     if (stls[pc.chave]) arquivos[`stl/${nomeStl(pc)}`] = await bytes(stls[pc.chave])
     if (steps[pc.chave]) arquivos[`step/${nomeStl(pc).replace(/\.stl$/, '.step')}`] = await bytes(steps[pc.chave])
   }
+  if (stls.cupom) arquivos[`stl/${ARQ.cupom}`] = await bytes(stls.cupom)
   if (conjunto) arquivos[`step/${ARQ.conjunto}`] = await bytes(conjunto)
   arquivos[ARQ.bom] = strToU8(csv(bom(p, d) as never))
   arquivos[ARQ.cortes] = strToU8(csv(linhasCortes(d)))

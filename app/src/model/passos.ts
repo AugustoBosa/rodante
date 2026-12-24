@@ -1,0 +1,209 @@
+// Guia de montagem: cada passo diz que peças entram, de onde elas vêm e em que ordem.
+// TS puro: a tela (Vista3D), a impressão e o LEIA-ME usam a mesma lista.
+import type { Design, Projeto, V3 } from './types'
+import { FOLGAS_CUPOM } from './defaults'
+import { nomePeca } from './design'
+import { cintas } from './bom'
+import { formatoNumero, tr } from '../i18n'
+
+/** Movimento de uma peça no passo, em mm a partir do lugar final. */
+export interface Movimento {
+  id: string
+  de: V3
+  ate: V3
+  ordem: number // 0 entra primeiro
+}
+
+export interface Passo {
+  id: string
+  titulo: string
+  texto: string
+  alerta?: string
+  ferramentas?: string
+  move: Movimento[]
+  itens?: string[] // o que se usa além dos tubos e conexões (ferragem, fita)
+  mostra?: 'tudo' // passos sem peça nova antes da montagem: mostra onde se vai chegar
+  cintas?: boolean
+  cao?: boolean
+}
+
+const ZERO: V3 = [0, 0, 0]
+const AFASTA_LADO = 150 // a lateral direita espera afastada até a barra entrar
+
+export function passos(p: Projeto, d: Design): Passo[] {
+  const m = p.materiais
+  const prof = p.ajustes.profundidade
+  const eixos = d.rodas.filter((r) => r.id.startsWith('E-')).map((r) => r.pos[0])
+  const temDiagonal = d.tubos.some((t) => t.id === 'E-diag-0')
+  const meio = new Map<string, V3>([
+    ...d.tubos.map((t) => [t.id, t.a.map((v, i) => (v + t.b[i]) / 2) as V3] as const),
+    ...d.juntas.map((j) => [j.id, j.pos] as const),
+    ...d.rodas.map((r) => [r.id, r.pos] as const),
+  ])
+  const mv = (id: string, de: V3, ordem = 0, ate: V3 = ZERO): Movimento => ({ id, de, ate, ordem })
+  const ids = (re: RegExp) => [...meio.keys()].filter((id) => re.test(id))
+  // 4 rodas: o trecho de trilho entre os dois eixos entra junto com o segundo eixo
+  const entreEixos = eixos.length > 1 ? ids(/^E-trilho-/).filter((id) => meio.get(id)![0] > eixos[0] && meio.get(id)![0] < eixos[1]) : []
+
+  const lateral = eixos.flatMap((_, e): Passo[] => {
+    const nome = eixos.length > 1 ? (e === 0 ? tr(' da frente', ', front') : tr(' de trás', ', rear')) : ''
+    const antes = e > 0 ? entreEixos.map((id) => mv(id, [120, 0, 0])) : []
+    const dx = e > 0 ? 140 : 0
+    const ligar = e > 0 ? tr(' Antes, encaixe o trilho do meio no eixo da frente.', ' First, fit the middle rail into the front axle.') : ''
+    const perna = (z: number) => [mv(`E-perna-${e}`, [dx, 0, -80 - z], 1), mv(`E-suporte-${e}`, [dx, 0, -160 - z], 2)]
+    if (!temDiagonal)
+      return [
+        {
+          id: `te-${e}`,
+          titulo: tr('Perna do eixo{nome}', 'Axle leg{nome}', { nome }),
+          texto: tr('Encaixe a perna no tê 90° e o suporte do eixo na ponta de baixo.{ligar}', 'Fit the leg into the 90° tee and the axle mount on the lower end.{ligar}', { ligar }),
+          move: [...antes, mv(`E-te90-${e}`, [dx, 0, 0], e), ...perna(0)],
+        },
+      ]
+    // Três tubos em triângulo não entram um por vez: cada um fica preso entre duas bocas.
+    // O triângulo abre por igual a partir do centro e fecha de uma vez.
+    const tri = ids(new RegExp(`^E-(te90|te45t|te45p|trilhotri|pernasup|diag)-${e}$`))
+    const vert = tri.filter((id) => /te\d/.test(id)).map((id) => meio.get(id)!)
+    const c = [0, 1, 2].map((i) => vert.reduce((s, v) => s + v[i], 0) / vert.length)
+    const lado = Math.min(...vert.map((v, i) => Math.hypot(...v.map((x, k) => x - vert[(i + 1) % vert.length][k]))))
+    const abre = (2 * prof + 20) / lado
+    return [
+      {
+        id: `tri-${e}`,
+        titulo: tr('Triângulo do eixo{nome}', 'Axle triangle{nome}', { nome }),
+        texto: tr(
+          'Encoste os três tubos nas três conexões, entrando poucos milímetros em cada boca. Depois feche tudo por igual, até o fundo.{ligar}',
+          'Start the three tubes in the three connectors, just a few millimeters into each socket. Then close everything evenly, all the way in.{ligar}',
+          { ligar },
+        ),
+        alerta: tr('Não encaixe um tubo até o fundo antes dos outros: o último não entra.', 'Do not push one tube all the way in before the others: the last one will not fit.'),
+        move: [...antes, ...tri.map((id) => mv(id, meio.get(id)!.map((v, i) => (v - c[i]) * abre + (i === 0 ? dx : 0)) as V3, e > 0 ? 1 : 0))],
+      },
+      {
+        id: `perna-${e}`,
+        titulo: tr('Perna e suporte da roda{nome}', 'Leg and wheel mount{nome}', { nome }),
+        texto: tr('Encaixe a perna inferior no tê 45° e o suporte do eixo na ponta de baixo. O furo do suporte aponta para o lado.', 'Fit the lower leg into the 45° tee and the axle mount on the lower end. The hole in the mount points sideways.'),
+        move: [mv(`E-perna-${e}`, [0, 0, -80], 0), mv(`E-suporte-${e}`, [0, 0, -160], 1)],
+      },
+    ]
+  })
+
+  // resto do trilho e pontas: saem do eixo mais próximo para fora
+  const fora = (id: string, dist: number): V3 => [Math.sign(meio.get(id)![0] - (meio.get(id)![0] < eixos[0] ? eixos[0] : eixos[eixos.length - 1])) * dist, 0, 0]
+  const barras = ids(/^barra-/)
+  const direita = ids(/^D-(?!clip|roda)/)
+  const c = cintas(p, d)
+  const nRodas = d.rodas.length
+  const encaixes = d.tubos.length * 2
+  // a roda é a ordem 2: antes entram o parafuso e as arruelas de dentro, depois a arruela e a porca (Vista3D)
+  const deLado = (id: string, y: number): V3 => [0, Math.sign(meio.get(id)![1]) * y, 0]
+
+  return [
+    {
+      id: 'teste',
+      titulo: tr('Imprima a peça de teste', 'Print the test part'),
+      texto: tr(
+        'Ela tem {n} anéis com folgas diferentes. Prove cada um no tubo e fique com o que entra firme, sem martelo. Marque o anel na aba Peças: as conexões se ajustam sozinhas. Só depois imprima o resto, em PETG.',
+        'It has {n} rings with different clearances. Try each one on the tube and keep the one that fits snugly without a hammer. Pick that ring in the Parts tab: the connectors adjust themselves. Only then print the rest, in PETG.',
+        { n: FOLGAS_CUPOM.length },
+      ),
+      move: [],
+      mostra: 'tudo',
+    },
+    {
+      id: 'cortes',
+      titulo: tr('Corte e etiquete os tubos', 'Cut and label the tubes'),
+      texto: tr('Corte pela lista de cortes, lixe as rebarbas e escreva o nome em cada tubo com fita-crepe. Marque também {prof} mm em cada ponta: é o quanto o tubo entra na conexão.', 'Follow the cut list, sand off the burrs and write the name on each tube with masking tape. Also mark {prof} mm at each end: that is how far the tube goes into the connector.', { prof }),
+      ferramentas: tr('Serra, lixa, trena, fita-crepe', 'Saw, sandpaper, tape measure, masking tape'),
+      move: [],
+      mostra: 'tudo',
+    },
+    ...lateral,
+    {
+      id: 'trilho',
+      titulo: tr('Complete o trilho esquerdo', 'Finish the left rail'),
+      texto: tr('Encaixe os tubos que faltam no trilho e feche as pontas. Ainda sem parafuso: tudo encaixado a seco.', 'Fit the remaining rail tubes and close the ends. No bolts yet: everything is dry-fitted.'),
+      move: [...ids(/^E-trilho-/).filter((id) => !entreEixos.includes(id)).map((id) => mv(id, fora(id, 90), 0)), ...ids(/^E-ponta-/).map((id) => mv(id, fora(id, 180), 1))],
+    },
+    {
+      id: 'direita',
+      titulo: tr('Monte a lateral direita', 'Build the right side'),
+      texto: tr('Repita os passos da lateral esquerda, espelhados. Ponha as duas lado a lado no chão e confira se as alturas batem.', 'Repeat the left side steps, mirrored. Lay both sides next to each other and check that the heights match.'),
+      move: direita.map((id) => mv(id, [0, AFASTA_LADO + 220, 0], 0, [0, AFASTA_LADO, 0])),
+    },
+    {
+      id: 'barra',
+      titulo: barras.length > 1 ? tr('Una as laterais com as duas barras', 'Join the sides with both crossbars') : tr('Una as laterais com a barra', 'Join the sides with the crossbar'),
+      texto: tr('Encaixe a barra na lateral esquerda e traga a direita até o fundo.', 'Fit the crossbar into the left side, then push the right side all the way in.'),
+      move: [...barras.map((id) => mv(id, [0, 90, 0], 0)), ...direita.map((id) => mv(id, [0, AFASTA_LADO, 0], 1))],
+    },
+    {
+      id: 'travar',
+      titulo: tr('Confira o esquadro e trave', 'Check it is square and lock it'),
+      texto: tr('Ponha o quadro em chão plano: ele não pode balançar. Meça as duas diagonais do quadro por cima; se baterem, está no esquadro.', 'Stand the frame on a flat floor: it must not rock. Measure both diagonals of the frame from above; if they match, it is square.') +
+        (m.parafusoD > 0 ? ' ' + tr('Fure cada tubo pelo furo da conexão e aperte com parafuso e porca autotravante.', 'Drill each tube through the hole in the connector and tighten with bolt and lock nut.') : ''),
+      ferramentas: m.parafusoD > 0 ? tr('Furadeira, broca de {d} mm, chaves, óculos de proteção', 'Drill, {d} mm bit, wrenches, safety glasses', { d: m.parafusoD }) : undefined,
+      itens: m.parafusoD > 0 ? [`${encaixes}× ${tr('parafuso M{d} com porca autotravante', 'M{d} bolt with lock nut', { d: m.parafusoD })}`] : undefined,
+      move: [],
+    },
+    {
+      id: 'rodas',
+      titulo: tr('Monte as rodas', 'Mount the wheels'),
+      texto: tr(
+        'De dentro para fora: cabeça do parafuso, arruela, suporte, arruela, roda, arruela, porca autotravante. Aperte até sumir a folga; a roda ainda deve girar solta.',
+        'From inside out: bolt head, washer, mount, washer, wheel, washer, lock nut. Tighten until there is no play; the wheel must still spin freely.',
+      ),
+      alerta: tr('A cabeça do parafuso fica para dentro, para a porca não raspar na perna do cão.', "The bolt head goes on the inside, so the nut does not rub the dog's leg."),
+      ferramentas: tr('Duas chaves para M{d}', 'Two wrenches for M{d}', { d: m.eixoD }),
+      itens: [`${nRodas}× ${tr('roda', 'wheel')}`, `${nRodas}× ${tr('parafuso-eixo M{d} com porca autotravante', 'M{d} axle bolt with lock nut', { d: m.eixoD })}`, `${nRodas * 3}× ${tr('arruela M{d}', 'M{d} washer', { d: m.eixoD })}`],
+      move: ids(/-roda-/).map((id) => mv(id, deLado(id, 140), 2)),
+    },
+    {
+      id: 'cintas',
+      titulo: tr('Prenda os clips e as cintas', 'Attach the clips and straps'),
+      texto: tr('Encaixe os clips no trilho por baixo e passe a fita de um lado ao outro, com a espuma virada para o corpo.', 'Snap the clips onto the rail from below and run the webbing from side to side, with the foam facing the body.') +
+        ' ' + (c.ligacoes === 0
+          ? tr('A sela de corpo inteiro fica pendurada nos clips, com apoio no peito e na barriga.', 'The full-body sling hangs from the clips and supports chest and belly.')
+          : p.tipo === 'dianteira'
+            ? tr('Amarre o arnês de quadril nas ponteiras de trás.', 'Tie the hip harness to the rear end caps.')
+            : tr('Amarre o peitoral nas ponteiras da frente.', 'Tie the chest harness to the front end caps.')),
+      itens: [`${formatoNumero(c.fitaM)} m ${tr('de fita de nylon', 'of nylon webbing')}`, `${c.sela + c.ligacoes}× ${tr('velcro ou fivela', 'velcro or buckle')}`, tr('Espuma ou neoprene', 'Foam or neoprene')],
+      move: ids(/-clip-/).map((id) => mv(id, [0, 0, -90])),
+      cintas: true,
+    },
+    {
+      id: 'cao',
+      titulo: tr('Coloque o cão', 'Put the dog in'),
+      texto: tr('Com duas pessoas: uma segura e acalma, a outra fecha as cintas. Confira de lado e por trás: patas tocando o chão, coluna reta, nada raspando.', 'With two people: one holds and calms the dog, the other closes the straps. Check from the side and from behind: paws touching the ground, straight spine, nothing rubbing.'),
+      alerta: tr('Primeiras vezes de 5 a 10 minutos, sempre com alguém junto.', 'First sessions of 5 to 10 minutes, always with someone nearby.'),
+      move: [],
+      cintas: true,
+      cao: true,
+    },
+  ]
+}
+
+export interface EstadoPeca extends Movimento {
+  nova: boolean // entra neste passo (destaque)
+}
+
+/** Peças visíveis no passo `i`: as que já entraram ficam onde pararam; as do passo se movem. */
+export function estadoNoPasso(ps: Passo[], i: number): Map<string, EstadoPeca> {
+  const r = new Map<string, EstadoPeca>()
+  const ate = ps[i].mostra === 'tudo' ? ps.length - 1 : i
+  ps.slice(0, ate + 1).forEach((passo, n) => {
+    for (const mov of passo.move) r.set(mov.id, n === i ? { ...mov, nova: !r.has(mov.id) } : { ...mov, de: mov.ate, nova: false })
+  })
+  return r
+}
+
+/** "Neste passo você usa": tubos com a medida de corte e conexões, só o que entra agora. */
+export function usaNoPasso(ps: Passo[], i: number, d: Design): string[] {
+  const conta = new Map<string, number>()
+  const soma = (k: string) => conta.set(k, (conta.get(k) ?? 0) + 1)
+  const novas = estadoNoPasso(ps, i)
+  const entra = (id: string) => (ps[i].id === 'cortes' ? true : !!novas.get(id)?.nova)
+  for (const t of d.tubos) if (entra(t.id)) soma(`${t.nome.replace(/ \([^)]*\)$/, '')}: ${t.comprimento} mm`)
+  if (ps[i].id !== 'cortes') for (const j of d.juntas) if (entra(j.id)) soma(nomePeca(j.spec))
+  return [...[...conta].map(([k, n]) => `${n}× ${k}`), ...(ps[i].itens ?? [])]
+}

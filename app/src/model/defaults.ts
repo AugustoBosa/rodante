@@ -68,4 +68,6 @@ export const LIMITES = {
   profundidade: [15, 80],
 } as const satisfies Record<string, readonly [number, number]>
 
+export const FOLGAS_CUPOM = [0.2, 0.4, 0.6, 0.8] // mm no diâmetro, um anel cada (peça de teste)
+
 export const FITA_L = 25 // mm, fita de nylon da sela

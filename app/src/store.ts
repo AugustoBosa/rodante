@@ -6,6 +6,7 @@ import { tr } from './i18n'
 
 const CHAVE = 'rodante.projetos'
 const RASCUNHO = 'rodante.rascunho'
+const GUIA = 'rodante.guia.'
 
 // localStorage pode falhar (aba anônima, cota cheia): o app segue funcionando sem salvar.
 function ler<T>(k: string, padrao: T): T {
@@ -35,6 +36,11 @@ export function salvar(p: Projeto): boolean {
 }
 
 export function excluir(id: string) {
+  try {
+    localStorage.removeItem(GUIA + id)
+  } catch {
+    /* sem storage: nada a limpar */
+  }
   gravar(CHAVE, listar().filter((p) => p.id !== id))
 }
 
@@ -52,6 +58,17 @@ export function importar(dados: unknown): number {
   for (const p of lista) salvar(ids.has(p.id) ? { ...p, id: novoId() } : p)
   return lista.length
 }
+
+/** Progresso da montagem: fica só neste navegador, fora do projeto e do link compartilhado. */
+export interface Progresso {
+  passo: string
+  feitos: string[]
+}
+export function lerProgresso(id: string): Progresso {
+  const g = ler<Partial<Progresso> | null>(GUIA + id, null)
+  return { passo: typeof g?.passo === 'string' ? g.passo : '', feitos: Array.isArray(g?.feitos) ? g.feitos.filter((x) => typeof x === 'string') : [] }
+}
+export const gravarProgresso = (id: string, g: Progresso) => gravar(GUIA + id, g)
 
 export const lerRascunho = () => ler<Partial<Projeto> | null>(RASCUNHO, null)
 export const gravarRascunho = (r: Partial<Projeto>) => gravar(RASCUNHO, r)

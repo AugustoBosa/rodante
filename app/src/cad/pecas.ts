@@ -72,6 +72,21 @@ function clipSela(s: Extract<SpecPeca, { tipo: 'clipSela' }>): Shape3D {
   ])
 }
 
+/**
+ * Peça de teste: anéis lado a lado, um por folga, com a mesma parede do encaixe.
+ * Sulcos por fora contam o anel (1, 2, 3…), para saber qual é qual sem etiqueta. Imprime rápido e sem suporte.
+ */
+const ALTURA_CUPOM = 12
+function cupom(s: Extract<SpecPeca, { tipo: 'cupom' }>): Shape3D {
+  const ro = (s.tuboD + Math.max(...s.folgas)) / 2 + s.parede
+  const x = (i: number) => i * (2 * ro - 1) // anéis encostados, com 1 mm de material em comum
+  const corpo = s.folgas.map((_, i) => makeCylinder(ro, ALTURA_CUPOM, [x(i), 0, 0])).reduce<Shape3D>((a, b) => a.fuse(b), makeBox([0, -1.5, 0], [0.1, 1.5, ALTURA_CUPOM]))
+  return cortar(corpo, [
+    ...s.folgas.map((f, i) => makeCylinder((s.tuboD + f) / 2, ALTURA_CUPOM + 2, [x(i), 0, -1])),
+    ...s.folgas.flatMap((_, i) => Array.from({ length: i + 1 }, (_, k) => makeCylinder(0.8, ALTURA_CUPOM + 2, [x(i) + (k - i / 2) * 3, -Math.sqrt(ro * ro - ((k - i / 2) * 3) ** 2), -1]))),
+  ])
+}
+
 export function construir(s: SpecPeca): Shape3D {
   switch (s.tipo) {
     case 'cotovelo':
@@ -84,6 +99,8 @@ export function construir(s: SpecPeca): Shape3D {
       return ponteira(s)
     case 'clipSela':
       return clipSela(s)
+    case 'cupom':
+      return cupom(s)
   }
 }
 

@@ -9,6 +9,7 @@ const COR_TIPO = {
   te45: '#8e7cc3', // lilás
   suporteEixo: '#3f8f98', // petróleo
   clipSela: '#c4648f', // rosa
+  cupom: '#8e897e', // cinza: não vai na cadeira
 } as const
 
 export function corPeca(s: SpecPeca): string {

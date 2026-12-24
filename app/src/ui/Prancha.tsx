@@ -2,18 +2,20 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Box, Dog, Download, Expand, Info, Link2, OctagonAlert, Printer, Ruler, SlidersHorizontal, TriangleAlert } from 'lucide-react'
 import { Carregando } from './Carregando'
 import { Campo } from './Campo'
-import { MiniPeca, Vista3D, type Vista, type Vista3DHandle } from './Vista3D'
+import { GuiaMontagem } from './GuiaMontagem'
+import { MiniPeca, Vista3D, type GuiaVista, type Vista, type Vista3DHandle } from './Vista3D'
 import { usePecas } from './usePecas'
 import { corPeca } from './coresPecas'
 import { cad } from '../cad/cliente'
-import { computeDesign, medidasDoTipo, pvcPeloPeso, TIPOS, validarCampo } from '../model/design'
-import { bom, cortes, csv, montagem } from '../model/bom'
-import { LIMITES, PVC_PESO_LIMITE_KG } from '../model/defaults'
+import { computeDesign, medidasDoTipo, pvcPeloPeso, specCupom, TIPOS, validarCampo } from '../model/design'
+import { bom, cortes, csv } from '../model/bom'
+import { estadoNoPasso, passos as montarPassos } from '../model/passos'
+import { FOLGAS_CUPOM, LIMITES, PVC_PESO_LIMITE_KG } from '../model/defaults'
 import type { Ajustes, Design, Materiais, Medidas, Projeto, TipoCadeira } from '../model/types'
 import { RACAS, nomeRaca } from '../data/racas'
 import { formatoNumero, tr } from '../i18n'
-import { obter, paraLink, salvar } from '../store'
-import { baixar, DICA_IMPRESSAO, linhasCortes, nomeStl, pacoteZip, slug } from '../saidas'
+import { gravarProgresso, lerProgresso, obter, paraLink, salvar } from '../store'
+import { ARQ, baixar, DICA_IMPRESSAO, linhasCortes, nomeStl, pacoteZip, slug } from '../saidas'
 
 type Aba = 'bom' | 'cortes' | 'pecas' | 'montagem' | 'alertas'
 const ABAS: [Aba, string][] = [
@@ -100,6 +102,18 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
   const erros = d?.alertas.filter((a) => a.nivel === 'erro') ?? []
   const { pecas, meshes, erro: erroCad, carga, prontas, feitas } = usePecas(d)
 
+  // guia de montagem: o 3D principal acompanha o passo aberto
+  const [progresso, setProgresso] = useState(() => lerProgresso(p.id))
+  const [repeticao, setRepeticao] = useState(0)
+  const passos = useMemo(() => (d ? montarPassos(p, d) : []), [p, d])
+  const iPasso = Math.max(0, passos.findIndex((x) => x.id === progresso.passo))
+  const passo = aba === 'montagem' ? passos[iPasso] : undefined
+  const guia = useMemo<GuiaVista | undefined>(
+    () => passo && { chave: `${passo.id}-${repeticao}`, estado: estadoNoPasso(passos, iPasso), ferragem: passo.id === 'rodas', soCintas: !passo.cao },
+    [passo, passos, iPasso, repeticao],
+  )
+  useEffect(() => void gravarProgresso(p.id, progresso), [p.id, progresso])
+
   // salva automático
   useEffect(() => {
     const t = setTimeout(() => setStatus(salvar(p) ? tr('Salvo neste navegador', 'Saved in this browser') : tr('Não foi possível salvar (armazenamento bloqueado)', 'Could not save (storage blocked)')), 400)
@@ -112,6 +126,7 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
     if (!d) return
     setStatus(tr('Montando o pacote…', 'Building the package…'))
     const stls = Object.fromEntries(Object.entries(pecas).map(([k, v]) => [k, v.stl]))
+    stls.cupom = (await cad.peca(specCupom(p))).stl
     const steps = Object.fromEntries(await Promise.all(d.pecas.map(async (pc) => [pc.chave, await cad.step(pc.spec)] as const)))
     baixar(`rodante_${nomeArq}.zip`, await pacoteZip(p, d, stls, steps, await stepConjunto(d)))
     setStatus(tr('Pacote baixado', 'Package downloaded'))
@@ -251,8 +266,8 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
         </details>
       </aside>
 
-      <section className="vista" aria-label={tr('Modelo 3D', '3D model')}>
-        {verCao && (
+      <section className="vista" data-guia={guia ? true : undefined} aria-label={tr('Modelo 3D', '3D model')}>
+        {verCao && !guia && (
           <p className="aproximado">
             <Dog className="ico" aria-hidden="true" />
             {tr('Cão em posição aproximada, só para dar escala.', 'Dog in an approximate position, for scale only.')}
@@ -264,11 +279,13 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
             design={d}
             meshes={meshes}
             tuboD={p.materiais.tuboD}
+            eixoD={p.materiais.eixoD}
             tipo={p.tipo}
-            cotas={cotas}
-            explodir={explodir ? 1 : 0}
-            cao={verCao && !explodir ? p.medidas : null}
+            cotas={cotas && !guia}
+            explodir={explodir && !guia ? 1 : 0}
+            cao={(passo ? passo.cintas : verCao && !explodir) ? p.medidas : null}
             destaque={destaque}
+            guia={guia}
           />
         )}
         <div className="vista-controles" role="toolbar" aria-label={tr('Controles da vista', 'View controls')}>
@@ -278,6 +295,7 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
               {VISTAS[v]}
             </button>
           ))}
+          {!guia && (<>
           <span className="sep" aria-hidden="true" />
           <button className="btn btn-pequeno" aria-pressed={cotas} onClick={() => setCotas(!cotas)}>
             <Ruler className="ico" aria-hidden="true" />
@@ -291,6 +309,7 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
             <Dog className="ico" aria-hidden="true" />
             {tr('Cão', 'Dog')}
           </button>
+          </>)}
         </div>
         {!prontas && !erroCad && d && (
           <Carregando
@@ -349,6 +368,21 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
                   {tr('Conjunto montado (.step)', 'Full assembly (.step)')}
                 </button>
               </p>
+              <div className="teste-folga nao-imprimir">
+                <h3>{tr('Comece pela peça de teste', 'Start with the test part')}</h3>
+                <p>{tr('Um anel por folga; os sulcos por fora contam o anel. Qual entrou firme no seu tubo?', 'One ring per clearance; the grooves outside count the ring. Which one fits your tube snugly?')}</p>
+                <div className="acoes" role="group" aria-label={tr('Folga de impressão', 'Print clearance')}>
+                  {FOLGAS_CUPOM.map((f, i) => (
+                    <button key={f} className="btn btn-pequeno" aria-pressed={p.ajustes.folgaImpressao === f} onClick={() => setAj({ folgaImpressao: f })}>
+                      {i + 1} · {formatoNumero(f)} mm
+                    </button>
+                  ))}
+                  <button className="btn btn-pequeno" disabled={carga < 1} onClick={async () => baixar(ARQ.cupom, (await cad.peca(specCupom(p))).stl)}>
+                    <Download className="ico" aria-hidden="true" />
+                    STL
+                  </button>
+                </div>
+              </div>
               <div className="pecas">
                 {d.pecas.map((pc) => {
                   const r = pecas[pc.chave]
@@ -439,12 +473,16 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
             </div>
 
             <div className="aba" role="tabpanel" id="painel-montagem" aria-labelledby="aba-montagem" hidden={aba !== 'montagem'}>
-              <h2>{tr('Montagem', 'Assembly')}</h2>
-              <ol className="montagem">
-                {montagem(p, d).map((m) => (
-                  <li key={m}>{m}</li>
-                ))}
-              </ol>
+              <GuiaMontagem
+                p={p}
+                d={d}
+                passos={passos}
+                i={iPasso}
+                feitos={progresso.feitos}
+                onPasso={(i) => setProgresso((g) => ({ ...g, passo: passos[i].id }))}
+                onFeito={(id, feito) => setProgresso((g) => ({ ...g, feitos: [...g.feitos.filter((x) => x !== id), ...(feito ? [id] : [])] }))}
+                onRepetir={() => setRepeticao((n) => n + 1)}
+              />
             </div>
 
             <div className="aba" role="tabpanel" id="painel-alertas" aria-labelledby="aba-alertas" hidden={aba !== 'alertas'}>

@@ -122,34 +122,6 @@ export function cortes(d: Design) {
   return [...mapa.values()]
 }
 
-export function montagem(p: Projeto, d: Design): string[] {
-  const ponteiras = d.pecas.some((pc) => pc.spec.tipo === 'ponteira')
-  const eixos = d.rodas.length / 2
-  const duasBarras = (d.pecas.find((pc) => pc.spec.tipo === 'cotovelo')?.qtd ?? 0) >= 4
-  return [
-    tr('Imprima todas as peças em PETG. Teste o encaixe de uma conexão no tubo antes de imprimir o resto.', 'Print all parts in PETG. Test one connector on the tube before printing the rest.'),
-    tr('Corte os tubos conforme a aba Cortes. Lixe as rebarbas e confira cada medida.', 'Cut the tubes as listed in the Cuts tab. Deburr and check every length.'),
-    tr('Monte cada lateral seguindo a ordem do trilho (Trilho 1, 2, 3…), com os tês nas posições do modelo 3D.', 'Build each side following the rail order (Rail 1, 2, 3…), with the tees where the 3D model shows them.'),
-    tr(
-      'Em cada eixo{v}: tê 90° → perna superior → tê 45° → perna inferior → suporte do eixo. Feche o triângulo com a diagonal.',
-      'At each axle{v}: 90° tee → upper leg → 45° tee → lower leg → axle mount. Close the triangle with the brace.', { v: eixos > 1 ? tr(' (frente e trás)', ' (front and rear)') : '' },
-    ),
-    duasBarras ? tr('Una as duas laterais com as barras da frente e de trás.', 'Join both sides with the front and rear crossbars.') : tr('Una as duas laterais com a barra.', 'Join both sides with the crossbar.'),
-    tr('Fure os tubos pelos furos das conexões e trave com parafuso e porca autotravante.', 'Drill the tubes through the connector holes and lock with bolt and lock nut.'),
-    tr('Monte as rodas no suporte: parafuso-eixo, arruela, roda, arruela, porca autotravante. A roda deve girar sem folga.', 'Mount the wheels: axle bolt, washer, wheel, washer, lock nut. The wheel must spin without play.'),
-    ponteiras
-      ? p.tipo === 'dianteira'
-        ? tr('Encaixe as ponteiras e prenda nelas o arnês de quadril com a fita.', 'Fit the end caps and tie the hip harness to them with webbing.')
-        : tr('Encaixe as ponteiras e prenda nelas o peitoral com a fita.', 'Fit the end caps and tie the chest harness to them with webbing.')
-      : tr('Prenda a sela de corpo inteiro nos clips, com alças sob o peito e a barriga.', 'Hang the full-body sling from the clips, with straps under chest and belly.'),
-    tr(
-      'Prenda os clips da sela no trilho e passe a fita forrada por baixo do corpo. Altura do trilho: {alturaTrilho} mm do chão.',
-      'Snap the saddle clips onto the rail and run the padded webbing under the body. Rail height: {alturaTrilho} mm from the ground.', { alturaTrilho: d.cotas.alturaTrilho },
-    ),
-    tr('Coloque o cão com ajuda de outra pessoa. Confira: patas tocam o chão, nada raspa, coluna reta.', 'Put the dog in with a helper. Check: paws touch the ground, nothing rubs, spine is straight.'),
-  ]
-}
-
 export function csv(linhas: Record<string, string | number>[]): string {
   if (!linhas.length) return ''
   // pt-BR: ';' e vírgula decimal (Excel brasileiro); en: ',' e ponto

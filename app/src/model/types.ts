@@ -66,9 +66,11 @@ export type SpecPeca = ParamsImpressao &
     | { tipo: 'suporteEixo'; eixoD: number }
     | { tipo: 'ponteira' }
     | { tipo: 'clipSela'; fitaL: number }
+    | { tipo: 'cupom'; folgas: number[] } // anéis para calibrar a folga; não faz parte da cadeira
   )
 
 export interface Tubo {
+  id: string // estável: lado (E/D), papel e eixo; o guia de montagem escolhe as peças por ele
   nome: string
   a: V3 // ponta do tubo (já descontado o encaixe)
   b: V3
@@ -77,6 +79,7 @@ export interface Tubo {
 
 /** Conexão posicionada: origem local em `pos`, eixos locais X=ex, Y=ey, Z=ex×ey. */
 export interface Junta {
+  id: string
   spec: SpecPeca
   pos: V3
   ex: V3
@@ -98,7 +101,7 @@ export interface PecaLista {
 export interface Design {
   tubos: Tubo[]
   juntas: Junta[]
-  rodas: { pos: V3; d: number; largura: number }[]
+  rodas: { id: string; pos: V3; d: number; largura: number }[]
   pecas: PecaLista[]
   alertas: Alerta[]
   cotas: {

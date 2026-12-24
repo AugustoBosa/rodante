@@ -2,10 +2,10 @@ import { useEffect, useMemo } from 'react'
 import { useGLTF } from '@react-three/drei'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { useFrame } from '@react-three/fiber'
-import { AnimationMixer, BackSide, Group, MeshBasicMaterial, SkinnedMesh, Vector2, Vector3, type AnimationClip, type Bone, type Object3D, type Quaternion } from 'three'
+import { AnimationMixer, BackSide, Group, MeshBasicMaterial, MeshToonMaterial, SkinnedMesh, Vector2, Vector3, type AnimationClip, type Bone, type Object3D, type Quaternion } from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Medidas, TipoCadeira } from '../model/types'
-import { COR } from './tinta3d'
+import { COR, gradiente } from './tinta3d'
 import { movimentoReduzido } from './tela'
 
 // Shiba Inu de Quaternius (CC0), ver public/modelos/LICENCAS.txt.
@@ -165,9 +165,9 @@ export function useCao(med: Partial<Medidas>, apoio?: TipoCadeira) {
   const { scene, animations } = useGLTF(URL_CAO)
   const base = useMemo(() => {
     const cena = clone(scene)
-    // figura de manual: corpo em papel chapado + contorno; o sombreamento em cinzas fica para as peças
-    const papel = new MeshBasicMaterial({ color: COR.papel })
-    const tinta = new MeshBasicMaterial({ color: COR.tinta })
+    // figura de manual: pelo em três tons + contorno; no tema escuro o papel é preto, então o pelo tem cor própria
+    const papel = new MeshToonMaterial({ color: COR.pelo, gradientMap: gradiente })
+    const tinta = new MeshBasicMaterial({ color: COR.focinho })
     const corpos: SkinnedMesh[] = []
     cena.traverse((o) => {
       const m = o as SkinnedMesh

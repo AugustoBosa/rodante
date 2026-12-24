@@ -78,7 +78,7 @@ export default function App() {
           </div>
         }
       >
-        <Prancha id={id} />
+        <Prancha key={id} id={id} />
       </Suspense>
     )
   else if (rota === 'p')

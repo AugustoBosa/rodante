@@ -8,6 +8,9 @@ const v = (n: string) => getComputedStyle(document.documentElement).getPropertyV
 export const COR = {
   get papel() { return v('--papel') },
   get tinta() { return v('--tinta') },
+  get tubo() { return v('--tubo') },
+  get pelo() { return v('--pelo') },
+  get focinho() { return v('--focinho') },
   get azul() { return v('--azul') },
   get cinza1() { return v('--cinza-1') },
   get cinza2() { return v('--cinza-2') },

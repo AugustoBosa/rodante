@@ -10,7 +10,6 @@ interface Props {
   cao?: boolean
   andar?: boolean
   girar?: boolean
-  explodir?: number
   controles?: boolean
   ativo?: boolean
   folga?: number
@@ -18,7 +17,7 @@ interface Props {
 }
 
 /** Quadro 3D de um projeto (real ou provisório), com o cão e as peças CAD quando ligadas. */
-export default function PalcoProjeto({ p, ligarCad = false, cao = true, andar, girar, explodir, controles = false, ativo = true, folga, inicial }: Props) {
+export default function PalcoProjeto({ p, ligarCad = false, cao = true, andar, girar, controles = false, ativo = true, folga, inicial }: Props) {
   const d = useMemo(() => computeDesign(p), [p])
   const { meshes } = usePecas(d, ligarCad)
   return (
@@ -30,7 +29,6 @@ export default function PalcoProjeto({ p, ligarCad = false, cao = true, andar, g
       cao={cao ? p.medidas : null}
       andar={andar}
       girar={girar}
-      explodir={explodir}
       controles={controles}
       ativo={ativo}
       folga={folga}

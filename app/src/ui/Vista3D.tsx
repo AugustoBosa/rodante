@@ -1,4 +1,4 @@
-import { forwardRef, Suspense, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react'
+import { forwardRef, Suspense, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bounds, Html, Line, OrbitControls } from '@react-three/drei'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
@@ -12,6 +12,7 @@ import { movimentoReduzido } from './tela'
 import { COR_CINTA, corPeca } from './coresPecas'
 import { comprimentoClip } from '../model/design'
 import { FITA_L } from '../model/defaults'
+import type { EstadoPeca } from '../model/passos'
 
 function useGeometria(mesh: ShapeMesh) {
   return useMemo(() => {
@@ -48,7 +49,7 @@ function JuntaMalha({ mesh, m, cor }: { mesh: ShapeMesh; m: Matrix4; cor: string
   )
 }
 
-function Tubo({ a, b, r }: { a: V3; b: V3; r: number }) {
+function Tubo({ a, b, r, cor = COR.tubo }: { a: V3; b: V3; r: number; cor?: string }) {
   const { meio, quat, comp } = useMemo(() => {
     const va = new Vector3(...a)
     const dir = new Vector3(...b).sub(va)
@@ -59,12 +60,12 @@ function Tubo({ a, b, r }: { a: V3; b: V3; r: number }) {
   return (
     <mesh position={meio} quaternion={quat}>
       <cylinderGeometry args={[r, r, comp, 20]} />
-      <Tinta cor={COR.cinza1} traco={1} />
+      <Tinta cor={cor} traco={1} />
     </mesh>
   )
 }
 
-function Roda({ pos, d, largura, andar }: { pos: V3; d: number; largura: number; andar: boolean }) {
+function Roda({ pos, d, largura, andar, cor = COR.cinza3 }: { pos: V3; d: number; largura: number; andar: boolean; cor?: string }) {
   const g = useRef<Group>(null)
   useFrame((_, dt) => {
     if (andar && g.current) g.current.rotation.y -= (dt * 260) / (d / 2) // ~26 cm/s
@@ -74,7 +75,7 @@ function Roda({ pos, d, largura, andar }: { pos: V3; d: number; largura: number;
       <group ref={g}>
         <mesh>
           <cylinderGeometry args={[d / 2, d / 2, largura, 40]} />
-          <Tinta cor={COR.cinza3} traco={1} />
+          <Tinta cor={cor} traco={1} />
         </mesh>
         <mesh>
           <cylinderGeometry args={[d / 3.2, d / 3.2, largura + 2, 24]} />
@@ -89,6 +90,63 @@ function Roda({ pos, d, largura, andar }: { pos: V3; d: number; largura: number;
       </group>
     </group>
   )
+}
+
+const ENTRA_S = 1 // duração do encaixe de cada peça
+const ESPERA_S = 0.4 // antes da primeira e entre uma e outra
+
+/** Leva a peça de `de` até `ate`, uma ordem por vez. Recomeça quando `chave` muda (outro passo ou "ver de novo"). */
+function Movel({ mov, chave, children }: { mov?: EstadoPeca; chave?: string; children: ReactNode }) {
+  const g = useRef<Group>(null)
+  const t = useRef(0)
+  const invalidate = useThree((s) => s.invalidate)
+  const pondo = (k: number) => mov && g.current?.position.set(...(mov.de.map((v, i) => v + (mov.ate[i] - v) * k) as V3))
+  useLayoutEffect(() => {
+    t.current = movimentoReduzido() ? Infinity : 0
+    if (!mov) g.current?.position.set(0, 0, 0)
+    pondo(t.current ? 1 : 0)
+    invalidate()
+  }, [chave, mov]) // eslint-disable-line react-hooks/exhaustive-deps
+  useFrame((_, dt) => {
+    if (!mov || t.current === Infinity) return
+    t.current += Math.min(dt, 0.05) // o primeiro quadro depois de uma pausa vem com dt enorme
+    const k = Math.min(1, Math.max(0, (t.current - ESPERA_S - mov.ordem * (ENTRA_S + ESPERA_S)) / ENTRA_S))
+    pondo(1 - (1 - k) ** 3)
+    if (k >= 1) t.current = Infinity
+    invalidate()
+  })
+  return <group ref={g}>{children}</group>
+}
+
+/** Parafuso-eixo, arruelas e porca de uma roda: entram na ordem da montagem, de dentro para fora (a roda é a ordem 2). */
+function Ferragem({ roda, meioSuporte, yC, eixoD, chave }: { roda: Design['rodas'][number]; meioSuporte: number; yC: number; eixoD: number; chave: string }) {
+  const s = Math.sign(roda.pos[1])
+  const partes = useMemo(() => {
+    const dentro = yC - meioSuporte
+    const roda0 = Math.abs(roda.pos[1]) - roda.largura / 2
+    const fora = roda0 + roda.largura
+    const alt = eixoD * 0.8
+    const comp = fora - dentro + 2 * alt
+    // [posição, raio, altura, lados, de onde vem, ordem]
+    return (
+      [
+        [dentro - 2 - alt / 2, eixoD * 0.95, alt, 6, -90, 0],
+        [dentro - 2 + comp / 2, eixoD / 2, comp, 16, -90, 0],
+        [dentro - 1, eixoD * 1.3, 2, 24, -45, 0],
+        [(yC + meioSuporte + roda0) / 2, eixoD * 1.3, 2, 24, 60, 1],
+        [fora + 1, eixoD * 1.3, 2, 24, 90, 3],
+        [fora + 2 + alt / 2, eixoD * 0.95, alt, 6, 140, 4],
+      ] as const
+    ).map(([y, r, h, lados, de, ordem]) => ({ y, r, h, lados, mov: { id: '', de: [0, s * de, 0] as V3, ate: [0, 0, 0] as V3, ordem, nova: true } }))
+  }, [roda, meioSuporte, yC, eixoD, s])
+  return partes.map(({ y, r, h, lados, mov }, i) => (
+    <Movel key={i} mov={mov} chave={chave}>
+      <mesh position={[roda.pos[0], s * y, roda.pos[2]]}>
+        <cylinderGeometry args={[r, r, h, lados]} />
+        <Tinta cor={COR.azul} traco={1} />
+      </mesh>
+    </Movel>
+  ))
 }
 
 function Cota({ de, ate, texto }: { de: V3; ate: V3; texto: string }) {
@@ -119,7 +177,7 @@ function Cinta({ pontos, fechada = false }: { pontos: V3[]; fechada?: boolean })
  * nas rodas não andam. Desenha as cintas da sela (uma por par de clips, por baixo da barriga) e o arnês
  * (peitoral ou de quadril) ligado às ponteiras.
  */
-function CaoNoQuadro({ med, d, tipo, andar, onCorpo }: { med: Medidas; d: Design; tipo: TipoCadeira; andar: boolean; onCorpo: (b: Box3) => void }) {
+function CaoNoQuadro({ med, d, tipo, andar, onCorpo, soCintas = false }: { med: Medidas; d: Design; tipo: TipoCadeira; andar: boolean; onCorpo: (b: Box3) => void; soCintas?: boolean }) {
   const cao = useCao(med, tipo)
   const m = cao.marcos
   const eixo = Math.min(...d.rodas.map((r) => r.pos[0]))
@@ -158,14 +216,16 @@ function CaoNoQuadro({ med, d, tipo, andar, onCorpo }: { med: Medidas; d: Design
   }, [d, m, ombro, H])
   return (
     <>
-      <group position={[ombro, 0, 0]}>
-        <Cao3D cao={cao} anim={andar ? 'Walk' : 'Idle'} parado={tipo} />
-      </group>
+      {!soCintas && (
+        <group position={[ombro, 0, 0]}>
+          <Cao3D cao={cao} anim={andar ? 'Walk' : 'Idle'} parado={tipo} />
+        </group>
+      )}
       {cintas.sela.map((p, i) => (
         <Cinta key={`s${i}`} pontos={p} />
       ))}
-      {cintas.anel && <Cinta pontos={cintas.anel} fechada />}
-      {cintas.ligas.map((p, i) => (
+      {!soCintas && cintas.anel && <Cinta pontos={cintas.anel} fechada />}
+      {!soCintas && cintas.ligas.map((p, i) => (
         <Cinta key={`l${i}`} pontos={p} />
       ))}
     </>
@@ -177,10 +237,19 @@ export interface Vista3DHandle {
   olhar: (v: Vista) => void
 }
 
+/** Passo do guia de montagem: que peças aparecem e como se movem. */
+export interface GuiaVista {
+  chave: string // muda a cada passo ou repetição
+  estado: Map<string, EstadoPeca>
+  ferragem: boolean
+  soCintas: boolean // cintas sem o cão
+}
+
 interface Props {
   design: Design
   meshes: Record<string, ShapeMesh>
   tuboD: number
+  eixoD?: number
   tipo: TipoCadeira
   cotas?: boolean
   explodir?: number // 0 = montado, 1 = explodido
@@ -192,6 +261,7 @@ interface Props {
   ativo?: boolean
   folga?: number // margem do enquadramento (1 = justo, <1 sangra)
   inicial?: Vista
+  guia?: GuiaVista
 }
 
 const DIRS: Record<Vista, V3> = { iso: [-0.9, -1.1, 0.75], tras: [0.55, -1, 0.32], lado: [0, -1, 0.0001], frente: [-1, 0, 0.0001], topo: [0.0001, -0.01, 1] }
@@ -226,7 +296,7 @@ function Camera({ caixa, folga, inicial, ctl, onOlhar }: { caixa: Box3; folga: n
 }
 
 export const Vista3D = forwardRef<Vista3DHandle, Props>(function Vista3D(
-  { design: d, meshes, tuboD, tipo, cotas = false, explodir = 0, cao, destaque, andar = false, controles = true, girar = false, ativo = true, folga = 1.15, inicial = 'iso' },
+  { design: d, meshes, tuboD, eixoD = 8, tipo, cotas = false, explodir = 0, cao, destaque, andar = false, controles = true, girar = false, ativo = true, folga = 1.15, inicial = 'iso', guia },
   ref,
 ) {
   const ctl = useRef<OrbitControlsImpl>(null)
@@ -237,6 +307,19 @@ export const Vista3D = forwardRef<Vista3DHandle, Props>(function Vista3D(
   const [corpo, setCorpo] = useState<Box3 | null>(null) // medido no modelo do cão quando ele carrega
   // caixa do que aparece: quadro + rodas e, com o cão, o corpo dele
   const caixa = useMemo(() => {
+    if (guia) {
+      // no guia: enquadra só o que já entrou, com o caminho das peças que se movem
+      const b = new Box3()
+      const inclui = (id: string, ...pts: V3[]) => {
+        const mov = guia.estado.get(id)
+        if (mov) for (const q of pts) for (const o of [mov.de, mov.ate]) b.expandByPoint(new Vector3(...q).add(new Vector3(...o)))
+      }
+      for (const t of d.tubos) inclui(t.id, t.a, t.b)
+      for (const j of d.juntas) inclui(j.id, j.pos)
+      for (const r of d.rodas) inclui(r.id, [r.pos[0] - r.d / 2, r.pos[1], 0], [r.pos[0] + r.d / 2, r.pos[1], r.d])
+      if (cao && corpo && !guia.soCintas) b.union(corpo)
+      return b.expandByScalar(tuboD * 2)
+    }
     const b = new Box3(new Vector3(0, -c.larguraTotal / 2, 0), new Vector3(c.comprimentoTrilho, c.larguraTotal / 2, c.alturaTrilho + tuboD))
     for (const r of d.rodas) b.expandByPoint(new Vector3(r.pos[0] - r.d / 2, 0, 0)).expandByPoint(new Vector3(r.pos[0] + r.d / 2, 0, r.d))
     if (cao && corpo) b.union(corpo)
@@ -248,8 +331,8 @@ export const Vista3D = forwardRef<Vista3DHandle, Props>(function Vista3D(
       b.max.sub(meio).multiply(k).add(meio)
     }
     return b
-  }, [d, c, cao, corpo, tuboD, explodir])
-  const anima = ativo && !movimentoReduzido() && (andar || !!cao || girar)
+  }, [d, c, cao, corpo, tuboD, explodir, guia])
+  const anima = ativo && !movimentoReduzido() && (andar || (!!cao && !guia?.soCintas) || girar)
 
   const yC = Math.abs(d.juntas.find((j) => j.spec.tipo === 'cotovelo' || j.spec.tipo === 'ponteira')?.pos[1] ?? 0)
   const yCota = -(c.larguraTotal / 2 + 40)
@@ -267,21 +350,40 @@ export const Vista3D = forwardRef<Vista3DHandle, Props>(function Vista3D(
     >
       <hemisphereLight args={['#ffffff', '#9a958a', 1.3]} />
       <directionalLight position={[-600, -1200, 2000]} intensity={1.7} />
-      {d.tubos.map((t) => (
-        <Tubo key={t.nome} a={t.a} b={t.b} r={tuboD / 2} />
-      ))}
-      {d.juntas.map((j, i) => {
+      {d.tubos.map((t) => {
+        const mov = guia?.estado.get(t.id)
+        if (guia && !mov) return null
+        return (
+          <Movel key={t.id} mov={mov} chave={guia?.chave}>
+            <Tubo a={t.a} b={t.b} r={tuboD / 2} cor={mov?.nova ? COR.azul : undefined} />
+          </Movel>
+        )
+      })}
+      {d.juntas.map((j) => {
+        const mov = guia?.estado.get(j.id)
+        if (guia && !mov) return null
         const chave = JSON.stringify(j.spec)
         // vista explodida: conexões se afastam do centro do quadro, tubos ficam no lugar
         const pos: V3 = [j.pos[0] + (j.pos[0] - centro.x) * 0.3 * e, j.pos[1] * (1 + 0.6 * e), j.pos[2] + (j.pos[2] - c.alturaTrilho / 2) * 0.4 * e]
-        return <Junta key={i} mesh={meshes[chave]} pos={pos} ex={j.ex} ey={j.ey} r={tuboD * 0.9} cor={destaque === chave ? COR.azul : corPeca(j.spec)} />
+        return (
+          <Movel key={j.id} mov={mov} chave={guia?.chave}>
+            <Junta mesh={meshes[chave]} pos={pos} ex={j.ex} ey={j.ey} r={tuboD * 0.9} cor={mov?.nova || destaque === chave ? COR.azul : corPeca(j.spec)} />
+          </Movel>
+        )
       })}
-      {d.rodas.map((r, i) => (
-        <Roda key={i} pos={[r.pos[0], r.pos[1] * (1 + 0.6 * e), r.pos[2]]} d={r.d} largura={r.largura} andar={anima && andar} />
-      ))}
+      {d.rodas.map((r) => {
+        const mov = guia?.estado.get(r.id)
+        if (guia && !mov) return null
+        return (
+          <Movel key={r.id} mov={mov} chave={guia?.chave}>
+            <Roda pos={[r.pos[0], r.pos[1] * (1 + 0.6 * e), r.pos[2]]} d={r.d} largura={r.largura} andar={anima && andar} />
+          </Movel>
+        )
+      })}
+      {guia?.ferragem && d.rodas.map((r) => <Ferragem key={r.id} roda={r} yC={yC} meioSuporte={tuboD * 0.7} eixoD={eixoD} chave={guia.chave} />)}
       {cao && (
         <Suspense fallback={null}>
-          <CaoNoQuadro med={cao} d={d} tipo={tipo} andar={anima && andar} onCorpo={setCorpo} />
+          <CaoNoQuadro med={cao} d={d} tipo={tipo} andar={anima && andar} onCorpo={setCorpo} soCintas={guia?.soCintas} />
         </Suspense>
       )}
       {cotas && (
