@@ -3,6 +3,7 @@
 import type { Alerta, Design, Junta, Medidas, PecaLista, Projeto, Roda, SpecPeca, TipoCadeira, Tubo, V3 } from './types'
 import {
   ANTITOMBO,
+  VAO_RODAS_MM,
   CG_COMPRIMENTO,
   DIFERENCA_PERNAS_MAX,
   FITA_L,
@@ -339,6 +340,14 @@ export function computeDesign(p: Projeto): Design {
       texto: tr(
         'Quadro baixo para a diagonal de reforço: sai sem ela e fica menos rígido. Uma roda menor (hoje Ø {rodaD} mm) devolve a diagonal.',
         'Frame too low for the 45° brace: it is left out and the frame is less rigid. A smaller wheel (now Ø {rodaD} mm) brings the brace back.', { rodaD: m.rodaD },
+      ),
+    })
+  if (p.tipo === 'quatro' && m.rodaD > L - VAO_RODAS_MM)
+    alertas.push({
+      nivel: 'erro',
+      texto: tr(
+        'As rodas da frente e de trás se tocam: o comprimento do tronco não comporta duas rodas de Ø {rodaD} mm em fila. Use roda de até Ø {max} mm.',
+        'The front and rear wheels touch: the body length does not fit two Ø {rodaD} mm wheels in a row. Use wheels up to Ø {max} mm.', { rodaD: m.rodaD, max: Math.floor(L - VAO_RODAS_MM) },
       ),
     })
   if (fix.barriga && !cabeBarriga)

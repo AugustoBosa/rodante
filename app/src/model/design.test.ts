@@ -311,3 +311,11 @@ test('troca de tubo: PVC vai para bitola da loja, alumínio volta à polegada; c
   expect(conexaoDe({ ...MATERIAIS_PADRAO, tubo: 'pvc', conexao: 'mista' })).toBe('impressa')
   expect(validarProjeto(JSON.parse(JSON.stringify(pvc(srd, 'mista'))))?.materiais.conexao).toBe('mista')
 })
+
+test('4 rodas: avisa quando a roda da frente toca na de trás', () => {
+  const quatro = (rodaD: number): Projeto => ({ ...srd, tipo: 'quatro', medidas: { ...srd.medidas, comprimentoCm: 30, alturaPernaCm: 45, alturaPernaDianteiraCm: 45, alturaCostasCm: 61 }, materiais: { ...srd.materiais, rodaD } })
+  const toca = (p: Projeto) => computeDesign(p).alertas.some((a) => a.nivel === 'erro' && a.texto.includes('até Ø 290 mm'))
+  expect(toca(quatro(290))).toBe(false)
+  expect(toca(quatro(291))).toBe(true)
+  expect(toca({ ...quatro(291), tipo: 'traseira' })).toBe(false) // só um par de rodas
+})

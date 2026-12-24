@@ -59,6 +59,7 @@ export const CG_COMPRIMENTO = 0.4 // do ombro ao quadril: ~60% do peso fica nas 
 export const TOMBAMENTO_MIN_GRAUS = 30 // menor valor do estudo de Fowler 2008 com três carrinhos de PVC (30–61°); só o resumo foi lido
 
 /** Rodinhas anti-tombo: pequenas e um pouco acima do chão, só encostam quando a frente cai. */
+export const VAO_RODAS_MM = 10 // 4 rodas: vão mínimo entre a da frente e a de trás (estimativa nossa)
 export const ANTITOMBO = { rodaD: 50, rodaLargura: 20, vaoMm: 18 }
 
 export const MEDIDAS_VAZIAS: Medidas = { alturaPernaCm: 0, alturaPernaDianteiraCm: 0, comprimentoCm: 0, larguraCm: 0, alturaCostasCm: 0 }

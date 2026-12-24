@@ -76,6 +76,7 @@ const catalogo: Record<string, string> = {
   "Does not fit: {lista} is too short. Use a smaller wheel (now Ø {rodaD} mm) or check the leg height.": "Passt nicht: {lista} ist zu kurz. Verwenden Sie ein kleineres Rad (jetzt Ø {rodaD} mm) oder prüfen Sie die Beinhöhe.",
   "leg": "Bein",
   "rail": "Längsrohr",
+  "The front and rear wheels touch: the body length does not fit two Ø {rodaD} mm wheels in a row. Use wheels up to Ø {max} mm.": "Vorder- und Hinterräder berühren sich: In die Rumpflänge passen keine zwei Räder mit Ø {rodaD} mm hintereinander. Verwende Räder bis Ø {max} mm.",
   "Frame too low for the 45° brace: it is left out and the frame is less rigid. A smaller wheel (now Ø {rodaD} mm) brings the brace back.": "Rahmen zu niedrig für die 45°-Diagonalstrebe: Sie entfällt und der Rahmen ist weniger steif. Ein kleineres Rad (jetzt Ø {rodaD} mm) bringt die Strebe zurück.",
   "Weight above {LIMITE_PESO_KG} kg: this home-made design is not suitable. Look for a professional manufacturer.": "Gewicht über {LIMITE_PESO_KG} kg: Dieser Eigenbau-Entwurf ist nicht geeignet. Suchen Sie einen professionellen Hersteller.",
   "Tube too thin for {pesoKg} kg: use Ø ≥ {tMin} mm (estimate, no load test).": "Rohr zu dünn für {pesoKg} kg: Verwenden Sie Ø ≥ {tMin} mm (Schätzung, ohne Belastungstest).",
