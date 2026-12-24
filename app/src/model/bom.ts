@@ -1,5 +1,6 @@
 import type { Design, Projeto } from './types'
 import { raioExterno } from './design'
+import { conexaoDe, medidaPvc } from './conexoesPvc'
 import { formatoNumero, separadorCsv, tr } from '../i18n'
 
 export interface LinhaBom {
@@ -15,7 +16,9 @@ const PERDA_CORTE = 1.1 // +10% de tubo para erro de corte
 export function bom(p: Projeto, d: Design): LinhaBom[] {
   const m = p.materiais
   const totalTubo = d.tubos.reduce((s, t) => s + Math.max(0, t.comprimento), 0)
-  const encaixes = d.pecas.reduce((s, pc) => s + pc.qtd * encaixesPorPeca(pc.spec.tipo), 0)
+  const encaixes = parafusosTrava(p, d)
+  const loja = medidaPvc(m)
+  const semImpressora = conexaoDe(m) === 'comprada'
   const ro = raioExterno({ tuboD: m.tuboD, folga: p.ajustes.folgaImpressao, parede: p.ajustes.paredeConexao })
   const anti = d.rodas.filter((r) => r.id.includes('anti'))
   const nRodas = d.rodas.length
@@ -36,6 +39,31 @@ export function bom(p: Projeto, d: Design): LinhaBom[] {
       un,
       obs: tr('STL na aba Peças', 'STL in the Parts tab'),
     })),
+    ...conexoesLoja(d).map((pc) => ({
+      item: pc.nome,
+      especificacao: tr('PVC marrom, água fria (NBR 5648)', 'Metric PVC-U pressure fitting (ISO 1452)'),
+      qtd: pc.qtd,
+      un,
+      obs: pc.spec.tipo === 'suporteEixo' ? tr('Você fura no meio da bolsa: Ø {d} mm', 'You drill it at mid socket: Ø {d} mm', { d: m.eixoD }) : '',
+    })),
+    ...(loja
+      ? [
+          { item: tr('Adesivo para PVC', 'PVC solvent cement'), especificacao: tr('Para tubo soldável, bisnaga de 75 g', 'For pressure pipe, 75 g tube'), qtd: 1, un, obs: tr('Não use cola comum', 'Do not use ordinary glue') },
+          { item: tr('Solução preparadora e lixa', 'PVC cleaner and sandpaper'), especificacao: tr("Lixa d'água, grão ~100", 'Wet sandpaper, ~100 grit'), qtd: 1, un, obs: tr('Tira o brilho e a gordura antes do adesivo', 'Removes gloss and grease before the cement') },
+        ]
+      : []),
+    ...(loja && semImpressora
+      ? [
+          {
+            item: tr('Tarugo de madeira dura ou nylon', 'Hardwood or nylon dowel'),
+            especificacao: tr('Ø {d} mm, {c} mm de comprimento', 'Ø {d} mm, {c} mm long', { d: Math.floor(m.tuboD - 2 * m.tuboParede), c: REFORCO_MM }),
+            qtd: nRodas,
+            un,
+            obs: tr('Entra justo na ponta da perna: sem ele o eixo amassa o tubo', 'Fits snugly in the leg end: without it the axle crushes the pipe'),
+          },
+          { item: tr('Abraçadeira de nylon', 'Cable tie'), especificacao: tr('Uma de cada lado da fita', 'One on each side of the webbing'), qtd: 2 * d.juntas.filter((j) => j.spec.tipo === 'clipSela').length, un, obs: tr('Não deixa a fita correr no trilho', 'Keeps the webbing from sliding on the rail') },
+        ]
+      : []),
     {
       item: tr('Roda', 'Wheel'),
       especificacao: tr('Ø {rodaD} mm, largura {rodaLargura} mm, furo para eixo {eixoD} mm', 'Ø {rodaD} mm, width {rodaLargura} mm, {eixoD} mm axle bore', { rodaD: m.rodaD, rodaLargura: m.rodaLargura, eixoD: m.eixoD }),
@@ -69,9 +97,9 @@ export function bom(p: Projeto, d: Design): LinhaBom[] {
         ]
       : []),
     { item: tr('Porca autotravante do eixo', 'Axle lock nut'), especificacao: `M${m.eixoD} (nylon)`, qtd: nRodas, un, obs: tr('Nunca porca comum', 'Never a plain nut') },
-    { item: tr('Arruela do eixo', 'Axle washer'), especificacao: `M${m.eixoD}`, qtd: 3 * nRodas, un, obs: '' },
+    { item: tr('Arruela do eixo', 'Axle washer'), especificacao: `M${m.eixoD}`, qtd: arruelasPorRoda(p) * nRodas, un, obs: '' },
   ]
-  if (m.parafusoD > 0)
+  if (m.parafusoD > 0 && encaixes > 0)
     linhas.push(
       { item: tr('Parafuso de trava do tubo', 'Tube locking bolt'), especificacao: `M${m.parafusoD} × ${Math.ceil(2 * ro + 8)} mm`, qtd: encaixes, un, obs: tr('Um por encaixe', 'One per socket') },
       { item: tr('Porca autotravante', 'Lock nut'), especificacao: `M${m.parafusoD}`, qtd: encaixes, un, obs: '' },
@@ -101,7 +129,7 @@ export function bom(p: Projeto, d: Design): LinhaBom[] {
       ? { item: tr('Peitoral (arnês)', 'Chest harness'), especificacao: tr('para cão de {pesoKg} kg', 'for a {pesoKg} kg dog', { pesoKg: p.cao.pesoKg }), qtd: 1, un, obs: tr('Comercial; prende nas ponteiras', 'Off the shelf; ties to the end caps') }
       : p.tipo === 'dianteira'
         ? { item: tr('Arnês de quadril', 'Hip harness'), especificacao: tr('para cão de {pesoKg} kg', 'for a {pesoKg} kg dog', { pesoKg: p.cao.pesoKg }), qtd: 1, un, obs: tr('Prende nas ponteiras de trás', 'Ties to the rear end caps') }
-        : { item: tr('Sela de corpo inteiro', 'Full-body sling'), especificacao: tr('Tecido resistente com alças', 'Sturdy fabric with straps'), qtd: 1, un, obs: tr('Apoia peito e barriga; presa nos clips', 'Supports chest and belly; hangs from the clips') },
+        : { item: tr('Sela de corpo inteiro', 'Full-body sling'), especificacao: tr('Tecido resistente com alças', 'Sturdy fabric with straps'), qtd: 1, un, obs: tr('Apoia peito e barriga; presa nas cintas', 'Supports chest and belly; hangs from the straps') },
   )
   return linhas
 }
@@ -110,20 +138,34 @@ export function bom(p: Projeto, d: Design): LinhaBom[] {
 const VOLTA_CLIP_MM = 80 // fita que dá a volta no clip e sobrepõe no velcro, de cada lado
 const LIGACAO_MM = 250 // ponteira → argola do arnês, com sobra para ajuste
 
+export const REFORCO_MM = 60 // tarugo dentro da perna, dos dois lados do eixo
+
+/** Conexões que se compram (a volta de fita do clip não é uma peça). */
+export const conexoesLoja = (d: Design) => d.compradas.filter((pc) => pc.spec.tipo !== 'clipSela')
+
+/** No cap não há ressalto: duas arruelas a mais afastam a roda do quadro. */
+export const arruelasPorRoda = (p: Projeto) => (conexaoDe(p.materiais) === 'comprada' ? 5 : 3)
+
+/** Um por encaixe impresso; com PVC colado, só a perna anti-tombo é parafusada no tê, para poder sair. */
+export const parafusosTrava = (p: Projeto, d: Design) =>
+  d.pecas.reduce((s, pc) => s + pc.qtd * encaixesPorPeca(pc.spec.tipo), 0) + (medidaPvc(p.materiais) && p.antitombo && p.tipo === 'traseira' ? 2 : 0)
+
 /** Cintas de fita: uma por par de clips (passa sob o corpo) e uma por ponteira (liga ao arnês). */
 export function cintas(p: Projeto, d: Design) {
   const sela = d.juntas.filter((j) => j.spec.tipo === 'clipSela').length / 2
   const ligacoes = d.juntas.filter((j) => j.spec.tipo === 'ponteira').length
   const corpo = p.medidas.larguraCm * 10
   // de um trilho ao outro por baixo da barriga: ~1,6× a largura do corpo, mais a folga dos dois lados
-  const selaMm = Math.round(corpo * 1.6 + 2 * p.ajustes.folgaLateralCm * 10 + 2 * VOLTA_CLIP_MM)
+  // sem clip, a fita ainda dá a volta no tubo
+  const volta = VOLTA_CLIP_MM + (conexaoDe(p.materiais) === 'comprada' ? Math.ceil(Math.PI * p.materiais.tuboD) : 0)
+  const selaMm = Math.round(corpo * 1.6 + 2 * p.ajustes.folgaLateralCm * 10 + 2 * volta)
   const fitaM = Math.ceil(((sela * selaMm + ligacoes * LIGACAO_MM) * PERDA_CORTE) / 100) / 10
   return { sela, selaMm, ligacoes, ligacaoMm: LIGACAO_MM, fitaM }
 }
 
-/** Itens comprados (sem tubo e sem peças impressas): para contar à parte. */
+/** Itens comprados (sem tubo e sem conexões): para contar à parte. */
 export function comprados(p: Projeto, d: Design): LinhaBom[] {
-  return bom(p, d).slice(1 + d.pecas.length)
+  return bom(p, d).slice(1 + d.pecas.length + conexoesLoja(d).length)
 }
 
 function encaixesPorPeca(tipo: string): number {

@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { computeDesign, TIPOS } from './design'
+import { comConexao } from './conexoesPvc'
+import { MATERIAIS_PADRAO } from './defaults'
 import { projetoProvisorio } from '../ui/exemplo'
 import { estadoNoPasso, passos, usaNoPasso } from './passos'
 
-const todos = TIPOS.flatMap(({ id }) => [24, 45].flatMap((perna) => [false, true].map((antitombo) => [id, perna, antitombo] as const))).map(([tipo, perna, antitombo]) => {
+const todos = TIPOS.flatMap(({ id }) => [24, 45].flatMap((perna) => [false, true].flatMap((antitombo) => (['impressa', 'mista', 'comprada'] as const).map((conexao) => [id, perna, antitombo, conexao] as const)))).map(([tipo, perna, antitombo, conexao]) => {
   // perna curta: sem diagonal; perna longa: com o triângulo
-  const p = { ...projetoProvisorio(tipo, { alturaPernaCm: perna, alturaPernaDianteiraCm: perna, alturaCostasCm: perna + 16, comprimentoCm: perna * 1.6 }), antitombo }
+  const p = { ...projetoProvisorio(tipo, { alturaPernaCm: perna, alturaPernaDianteiraCm: perna, alturaCostasCm: perna + 16, comprimentoCm: perna * 1.6 }, conexao === 'impressa' ? undefined : comConexao(MATERIAIS_PADRAO, conexao)), antitombo }
   const d = computeDesign(p)
-  return { tipo, perna, antitombo, p, d, ps: passos(p, d) }
+  return { tipo, perna, antitombo, conexao, p, d, ps: passos(p, d) }
 })
 
-describe.each(todos)('guia da cadeira $tipo, perna $perna cm, anti-tombo $antitombo', ({ d, ps, p, perna }) => {
+describe.each(todos)('guia da cadeira $tipo, perna $perna cm, anti-tombo $antitombo, conexão $conexao', ({ d, ps, p, perna, conexao }) => {
   const pecas = [...d.tubos, ...d.juntas, ...d.rodas].map((x) => x.id)
 
   it('triângulo só com perna longa', () => expect(ps.some((x) => x.id === 'tri-0')).toBe(perna === 45))
@@ -33,7 +35,12 @@ describe.each(todos)('guia da cadeira $tipo, perna $perna cm, anti-tombo $antito
     expect(n).toBe(d.tubos.length)
   })
 
-  it('sem parafuso nas conexões, não manda furar', () => {
+  it('conexão de PVC é colada; peça de teste só com impressora', () => {
+    expect(!!ps.find((x) => x.id === 'travar')?.ferramentas?.includes('adesivo')).toBe(conexao !== 'impressa')
+    expect(ps.some((x) => x.id === 'teste')).toBe(conexao !== 'comprada')
+  })
+
+  it.skipIf(conexao !== 'impressa')('sem parafuso nas conexões, não manda furar', () => {
     const q = { ...p, materiais: { ...p.materiais, parafusoD: 0 } }
     expect(passos(q, computeDesign(q)).find((x) => x.id === 'travar')?.ferramentas).toBeUndefined()
   })

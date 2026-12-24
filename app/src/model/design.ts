@@ -18,6 +18,7 @@ import {
   TOMBAMENTO_MIN_GRAUS,
   tuboMinimo,
 } from './defaults'
+import { conexaoDe, medidaPvc, specsPvc } from './conexoesPvc'
 import { RACAS, nomeRaca } from '../data/racas'
 import { formatoNumero, tr } from '../i18n'
 
@@ -36,6 +37,7 @@ export function anguloMinimo(s: SpecPeca): number {
 
 /** Distância do centro da conexão até onde o tubo encosta. */
 export function recuo(s: SpecPeca): number {
+  if (s.compra) return s.compra.face - s.profundidade
   if (s.tipo === 'ponteira' || s.tipo === 'clipSela' || s.tipo === 'cupom') return 0
   if (s.tipo === 'suporteEixo') return (s.eixoD + s.folga) / 2 + s.parede + BATENTE + raioExterno(s) * Math.tan(rad(s.cambagem ?? 0)) // o furo inclinado sobe até a borda
   const meio = (anguloMinimo(s) / 2) * (Math.PI / 180)
@@ -68,6 +70,13 @@ export const NOMES_PECA: Record<SpecPeca['tipo'], string> = {
 }
 
 export function nomePeca(s: SpecPeca): string {
+  if (s.compra) {
+    if (s.tipo === 'te') return tr('Tê {g}° soldável {d} mm', '{d} mm solvent-weld {g}° tee', { g: s.angulo, d: s.tuboD })
+    if (s.tipo === 'cotovelo') return tr('Joelho {g}° soldável {d} mm', '{d} mm solvent-weld {g}° elbow', { g: 180 - s.angulo, d: s.tuboD })
+    if (s.tipo === 'suporteEixo') return tr('Cap soldável {d} mm, furado para o eixo', '{d} mm solvent-weld cap, drilled for the axle', { d: s.tuboD })
+    if (s.tipo === 'clipSela') return tr('Volta de fita no trilho', 'Webbing loop on the rail')
+    return tr('Cap soldável {d} mm', '{d} mm solvent-weld cap', { d: s.tuboD })
+  }
   if (s.tipo === 'suporteEixo' && s.cambagem) return `${NOMES_PECA[s.tipo]} ${s.cambagem}°` // difere do suporte reto do anti-tombo
   return 'angulo' in s ? `${NOMES_PECA[s.tipo]} ${s.angulo}°` : NOMES_PECA[s.tipo]
 }
@@ -132,12 +141,17 @@ export function computeDesign(p: Projeto): Design {
   const { medidas: md, materiais: m, ajustes: aj, cao } = p
   const alertas: Alerta[] = []
   const imp = { tuboD: m.tuboD, folga: aj.folgaImpressao, parede: aj.paredeConexao, profundidade: aj.profundidade, parafusoD: m.parafusoD }
-  const te90: SpecPeca = { tipo: 'te', angulo: 90, ...imp }
-  const te45: SpecPeca = { tipo: 'te', angulo: 45, ...imp }
-  const cot: SpecPeca = { tipo: 'cotovelo', angulo: 90, ...imp }
-  const pont: SpecPeca = { tipo: 'ponteira', ...imp }
-  const clip: SpecPeca = { tipo: 'clipSela', fitaL: FITA_L, ...imp }
-  const ro = raioExterno(imp)
+  // conexões de loja: todas (comprada) ou só tês e joelhos (mista)
+  const medida = medidaPvc(m)
+  const pvcLoja = medida && specsPvc(m.tuboD, medida)
+  const semImpressora = conexaoDe(m) === 'comprada'
+  const te90: SpecPeca = pvcLoja?.te90 ?? { tipo: 'te', angulo: 90, ...imp }
+  const teDiag: SpecPeca = pvcLoja?.te90 ?? { tipo: 'te', angulo: 45, ...imp } // tês da diagonal, no trilho e na perna
+  const j45 = pvcLoja?.joelho45
+  const cot: SpecPeca = pvcLoja?.joelho90 ?? { tipo: 'cotovelo', angulo: 90, ...imp }
+  const pont: SpecPeca = pvcLoja && semImpressora ? pvcLoja.cap : { tipo: 'ponteira', ...imp }
+  const clip: SpecPeca = { tipo: 'clipSela', fitaL: FITA_L, ...imp, ...(semImpressora && { folga: 0, parede: 2, profundidade: 0, parafusoD: 0, compra: { face: 0 } }) }
+  const ro = Math.max(raioExterno(te90), semImpressora ? 0 : raioExterno(imp)) // a peça mais grossa do quadro
 
   // Altura do trilho: perna do lado das rodas. Quatro rodas: nivela pela perna mais curta.
   const pernaT = md.alturaPernaCm
@@ -149,7 +163,8 @@ export function computeDesign(p: Projeto): Design {
   const yC = larguraInterna / 2 + ro
   // Roda inclinada: o parafuso sobe para fora e a roda abre embaixo. O topo recua para dentro,
   // então o centro se afasta para manter o vão até o quadro.
-  const teta = rad(aj.cambagemGraus)
+  const cambagem = semImpressora ? 0 : aj.cambagemGraus // furo reto no cap: só roda em pé
+  const teta = rad(cambagem)
   const [cos, sen] = [Math.cos(teta), Math.sin(teta)]
   const rodaEm = (d: number, w: number, chao: number, inclinada: boolean) => {
     const [c, s] = inclinada ? [cos, sen] : [1, 0]
@@ -157,7 +172,10 @@ export function computeDesign(p: Projeto): Design {
     const haste = (y - yC) / c
     // ponytail: apoio no meio do pneu (redondo); pneu chato encosta pela borda de dentro, ~1 mm de diferença
     const z = chao + (d / 2) * c
-    const spec: Extract<SpecPeca, { tipo: 'suporteEixo' }> = { tipo: 'suporteEixo', eixoD: m.eixoD, ...(s > 0 && { cambagem: aj.cambagemGraus, ressalto: Math.round((haste - w / 2 - ARRUELA_MM) * 100) / 100 }), ...imp }
+    // ressalto: também com roda em pé quando o suporte impresso é mais fino que as conexões de loja
+    const ressalto = (s > 0 || ro > raioExterno(imp) + 0.01) && { ressalto: Math.round((haste - w / 2 - ARRUELA_MM) * 100) / 100 }
+    const spec: Extract<SpecPeca, { tipo: 'suporteEixo' }> =
+      pvcLoja && semImpressora ? pvcLoja.capEixo(m.eixoD) : { tipo: 'suporteEixo', eixoD: m.eixoD, ...(s > 0 && { cambagem }), ...ressalto, ...imp }
     const dentro = assentoInterno(spec)
     const roda = (id: string, x: number, lado: 1 | -1): Roda => ({
       id,
@@ -178,13 +196,16 @@ export function computeDesign(p: Projeto): Design {
   const zE = principal.zEixo // centro do suporte do eixo
   const G = SEGMENTO_MIN_MM // tubo visível mínimo entre duas bocas
   const cl = comprimentoClip({ fitaL: FITA_L })
-  const [a90, a45] = [alcance(te90), alcance(te45)]
+  const [a90, aD] = [alcance(te90), alcance(teDiag)]
+  const Gp = semImpressora ? FITA_L + 5 : G // ao lado do cap a fita dá a volta no tubo
+  // conexão de loja: do centro do tê ao centro do joelho 45°, com 2 mm de toco à vista
+  const toco = j45 ? alcance(teDiag) + alcance(j45) + 2 : 0
 
   const pontaFrente = p.tipo === 'traseira' ? pont : cot
   const pontaTras = p.tipo === 'dianteira' ? pont : cot
   // Trilho além do eixo até a ponta: o que o usuário pediu, mas no mínimo o tê + um clip + a ponta,
   // e com a barra atrás da garupa (traseira) ou à frente do peito (dianteira).
-  const extensao = (fracao: number, ponta: SpecPeca) => Math.ceil(Math.max(aj.extensaoTraseiraMm, a90 + G + cl + G + alcance(ponta), fracao * L + ro + 20))
+  const extensao = (fracao: number, ponta: SpecPeca) => Math.ceil(Math.max(aj.extensaoTraseiraMm, a90 + G + cl + Gp + alcance(ponta), fracao * L + ro + 20))
   const extF = p.tipo === 'traseira' ? 0 : extensao(PEITO_FRACAO, pontaFrente)
   const extT = p.tipo === 'dianteira' ? 0 : extensao(GARUPA_FRACAO, pontaTras)
   // Eixo mais perto do meio do corpo: tira peso das patas que andam. O cão não muda de lugar.
@@ -208,27 +229,27 @@ export function computeDesign(p: Projeto): Design {
           ]
   // espaço de cada eixo para dentro: até a boca da ponta oposta, ou até o meio (4 rodas)
   const anti = p.tipo === 'traseira' && p.antitombo ? rodaEm(ANTITOMBO.rodaD, ANTITOMBO.rodaLargura, ANTITOMBO.vaoMm, false) : null
-  const xAnti = alcance(pontaFrente) + G + a90 // logo atrás da ponteira
+  const xAnti = alcance(pontaFrente) + Gp + a90 // logo atrás da ponteira
   const espaco = p.tipo === 'quatro' ? L / 2 : L - av - (anti ? xAnti + a90 : alcance(p.tipo === 'traseira' ? pontaFrente : pontaTras))
   // Diagonal: as bocas dos tês não podem se cruzar no trilho, na perna nem na própria diagonal.
   // Ideal: metade do espaço livre; no máximo o que ainda deixa lugar para o clip de dentro.
-  const spanMax = espaco - (a45 + G + cl + G)
-  const span = Math.max(a90 + a45 + G, (2 * a45 + G) / Math.SQRT2, Math.min(espaco * 0.5, (H - zE) * 0.5, spanMax))
-  const temDiagonal = span <= spanMax && H - zE - span >= a45 + alcance(sup) + G
+  const spanMax = espaco - (aD + G + cl + G)
+  const span = Math.max(a90 + aD + G, toco + (2 * alcance(j45 ?? teDiag) + G) / Math.SQRT2, Math.min(espaco * 0.5, (H - zE) * 0.5, spanMax))
+  const temDiagonal = span <= spanMax && H - zE - span >= aD + alcance(sup) + G
   const z1 = H - span
-  const interno = temDiagonal ? span + a45 : a90 // até onde vão as peças do eixo, para dentro
+  const interno = temDiagonal ? span + aD : a90 // até onde vão as peças do eixo, para dentro
   const semLugarClip = interno + G + cl + G > espaco
 
   const tubos: Tubo[] = []
   const juntas: Junta[] = []
   const curtos: string[] = []
-  const tubo = (id: string, nome: string, A: V3, B: V3, sA: SpecPeca, sB: SpecPeca) => {
+  const tubo = (id: string, nome: string, A: V3, B: V3, sA: SpecPeca, sB: SpecPeca, visivel = G) => {
     const d = dist(A, B)
     const u = scale(sub(B, A), 1 / (d || 1))
     const rA = recuo(sA)
     const rB = recuo(sB)
     tubos.push({ id, nome, a: add(A, scale(u, rA)), b: sub(B, scale(u, rB)), comprimento: round(d - rA - rB) })
-    if (d - alcance(sA) - alcance(sB) < G - 0.01) curtos.push(nome)
+    if (d - alcance(sA) - alcance(sB) < visivel - 0.01) curtos.push(nome)
   }
   /** Conexão na ponta do trilho: ponteira (tubo sai para dentro) ou cotovelo virando para o outro lado. */
   const juntaPonta = (id: string, spec: SpecPeca, x: number, y: number, dentro: 1 | -1): Junta =>
@@ -245,7 +266,7 @@ export function computeDesign(p: Projeto): Design {
     // paradas ao longo do trilho, em ordem de X
     const paradas: { x: number; spec: SpecPeca; eixo?: number }[] = [
       { x: 0, spec: pontaFrente },
-      ...eixos.flatMap((e, n) => [{ x: e.x, spec: te90, eixo: n }, ...(temDiagonal ? [{ x: e.x + e.s * span, spec: te45, eixo: n }] : [])]),
+      ...eixos.flatMap((e, n) => [{ x: e.x, spec: te90, eixo: n }, ...(temDiagonal ? [{ x: e.x + e.s * span, spec: teDiag, eixo: n }] : [])]),
       ...(anti ? [{ x: xAnti, spec: te90 }] : []),
       { x: xFim, spec: pontaTras },
     ].sort((a, b) => a.x - b.x)
@@ -261,10 +282,19 @@ export function computeDesign(p: Projeto): Design {
       if (temDiagonal) {
         const D: V3 = [e.x + e.s * span, y, H]
         const P: V3 = [e.x, y, z1]
-        tubo(`${l}-pernasup-${n}`, `${tr('Perna superior', 'Upper leg')}${e.nome} (${lado})`, E, P, te90, te45)
-        tubo(`${l}-perna-${n}`, `${tr('Perna inferior', 'Lower leg')}${e.nome} (${lado})`, P, S, te45, sup)
-        tubo(`${l}-diag-${n}`, `${tr('Diagonal', 'Brace')}${e.nome} (${lado})`, D, P, te45, te45)
-        juntas.push({ id: `${l}-te45t-${n}`, spec: te45, pos: D, ex: [-e.s, 0, 0], ey: [0, 0, -1] }, { id: `${l}-te45p-${n}`, spec: te45, pos: P, ex: [0, 0, 1], ey: [e.s, 0, 0] })
+        tubo(`${l}-pernasup-${n}`, `${tr('Perna superior', 'Upper leg')}${e.nome} (${lado})`, E, P, te90, teDiag)
+        tubo(`${l}-perna-${n}`, `${tr('Perna inferior', 'Lower leg')}${e.nome} (${lado})`, P, S, teDiag, sup)
+        const diag = `${tr('Diagonal', 'Brace')}${e.nome} (${lado})`
+        juntas.push({ id: `${l}-tediagt-${n}`, spec: teDiag, pos: D, ex: [-e.s, 0, 0], ey: [0, 0, -1] }, { id: `${l}-tediagp-${n}`, spec: teDiag, pos: P, ex: [0, 0, 1], ey: [e.s, 0, 0] })
+        if (j45) {
+          const Dj: V3 = [D[0], y, H - toco]
+          const Pj: V3 = [P[0] + e.s * toco, y, z1]
+          const nomeToco = `${tr('Toco da diagonal', 'Brace stub')}${e.nome} (${lado})`
+          tubo(`${l}-tocot-${n}`, nomeToco, D, Dj, teDiag, j45, 0)
+          tubo(`${l}-tocop-${n}`, nomeToco, P, Pj, teDiag, j45, 0)
+          tubo(`${l}-diag-${n}`, diag, Dj, Pj, j45, j45)
+          juntas.push({ id: `${l}-joelhot-${n}`, spec: j45, pos: Dj, ex: [0, 0, 1], ey: [-e.s, 0, 0] }, { id: `${l}-joelhop-${n}`, spec: j45, pos: Pj, ex: [-e.s, 0, 0], ey: [0, 0, 1] })
+        } else tubo(`${l}-diag-${n}`, diag, D, P, teDiag, teDiag)
       } else tubo(`${l}-perna-${n}`, `${tr('Perna', 'Leg')}${e.nome} (${lado})`, E, S, te90, sup)
       juntas.push({ id: `${l}-te90-${n}`, spec: te90, pos: E, ex: [1, 0, 0], ey: [0, 0, -1] }, { id: `${l}-suporte-${n}`, spec: sup, pos: S, ...paraFora(y) })
       // clips da sela, um de cada lado da perna do cão: logo depois das peças do eixo (para dentro)
@@ -321,8 +351,8 @@ export function computeDesign(p: Projeto): Design {
   }
   if (cao.pesoKg > LIMITE_PESO_KG)
     alertas.push({ nivel: 'erro', texto: tr('Peso acima de {LIMITE_PESO_KG} kg: este projeto caseiro não é indicado. Procure um fabricante profissional.', 'Weight above {LIMITE_PESO_KG} kg: this home-made design is not suitable. Look for a professional manufacturer.', { LIMITE_PESO_KG }) })
-  const tMin = tuboMinimo(cao.pesoKg)
-  if (m.tubo === 'aluminio' && m.tuboD < tMin)
+  const tMin = tuboMinimo(cao.pesoKg, m.tubo)
+  if (m.tuboD < tMin)
     alertas.push({ nivel: 'aviso', texto: tr('Tubo fino para {pesoKg} kg: use Ø ≥ {tMin} mm (estimativa sem teste de carga).', 'Tube too thin for {pesoKg} kg: use Ø ≥ {tMin} mm (estimate, no load test).', { pesoKg: cao.pesoKg, tMin }) })
   const pvc = pvcPeloPeso(cao.pesoKg)
   if (m.tubo === 'pvc' && pvc === 'bloqueado')
@@ -367,7 +397,8 @@ export function computeDesign(p: Projeto): Design {
       ...(anti ? ([-1, 1] as const).map((s) => anti.roda(`${s < 0 ? 'E' : 'D'}-antiroda`, xAnti, s)) : []),
     ],
     xCao,
-    pecas: [...mapa.values()],
+    pecas: [...mapa.values()].filter((pc) => !pc.spec.compra),
+    compradas: [...mapa.values()].filter((pc) => pc.spec.compra),
     alertas,
     cotas: {
       alturaTrilho: round(H),

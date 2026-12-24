@@ -40,6 +40,7 @@ function conector(s: SpecPeca, angulos: number[]): Shape3D {
  * chega até a arruela da roda (ressalto) e a de dentro assenta a cabeça do parafuso. As duas descem até a base.
  */
 function suporteEixo(s: Extract<SpecPeca, { tipo: 'suporteEixo' }>): Shape3D {
+  if (s.compra) return capEixo(s)
   const ro = raioExterno(s)
   const hb = recuo(s)
   let bloco: Shape3D = makeBox([-ro, -ro, -hb], [ro, ro, hb]).fuse(makeCylinder(ro, hb + s.profundidade, [0, 0, 0], [0, 0, 1]))
@@ -47,7 +48,7 @@ function suporteEixo(s: Extract<SpecPeca, { tipo: 'suporteEixo' }>): Shape3D {
   const [c, n] = [Math.cos((g * Math.PI) / 180), Math.sin((g * Math.PI) / 180)]
   const li = assentoInterno(s)
   const lf = s.ressalto ?? ro
-  if (g > 0) {
+  if (g > 0 || s.ressalto) {
     const inclinar = (f: Shape3D) => f.rotate(g, [0, 0, 0], [1, 0, 0])
     const F = 4 * (lf + hb) // caixa de corte, maior que qualquer face
     bloco = bloco
@@ -63,6 +64,7 @@ function suporteEixo(s: Extract<SpecPeca, { tipo: 'suporteEixo' }>): Shape3D {
 
 /** Tubo entra por -Z até a origem; tampa e passador de fita para +Z. Imprimir com a boca para baixo. */
 function ponteira(s: SpecPeca): Shape3D {
+  if (s.compra) return cap(s)
   const ro = raioExterno(s)
   const w = Math.max(2 * ro, FITA_L + 10) / 2
   const corpo = makeCylinder(ro, s.profundidade + TAMPA, [0, 0, -s.profundidade], [0, 0, 1]).fuse(
@@ -75,10 +77,22 @@ function ponteira(s: SpecPeca): Shape3D {
   ])
 }
 
+/** Cap de loja, só para o 3D e o STEP: tubo entra por -Z até a origem. */
+const cap = (s: SpecPeca): Shape3D =>
+  makeCylinder(raioExterno(s), s.profundidade + s.parede, [0, 0, -s.profundidade]).cut(makeCylinder(raioInterno(s), s.profundidade + 1, [0, 0, -s.profundidade - 1]))
+
+/** O mesmo cap virado para cima, com o eixo da roda cruzando o meio da bolsa. */
+const capEixo = (s: Extract<SpecPeca, { tipo: 'suporteEixo' }>): Shape3D =>
+  cap(s)
+    .rotate(180, [0, 0, 0], [1, 0, 0])
+    .translate([0, 0, recuo(s)])
+    .cut(makeCylinder(s.eixoD / 2, 4 * raioExterno(s), [0, -2 * raioExterno(s), 0], [0, 1, 0]))
+
 /** Abraçadeira em "C" ao longo de Z, abertura em +X, passador de fita em -X. */
 function clipSela(s: Extract<SpecPeca, { tipo: 'clipSela' }>): Shape3D {
   const ro = raioExterno(s)
   const L = comprimentoClip(s)
+  if (s.compra) return makeCylinder(ro, s.fitaL, [0, 0, (L - s.fitaL) / 2]).cut(makeCylinder(raioInterno(s), L, [0, 0, 0])) // só a volta da fita
   const corpo = makeCylinder(ro, L).fuse(makeBox([-(ro + 10), -2.5, 0], [-ro + 1, 2.5, L]))
   return cortar(corpo, [
     makeCylinder(raioInterno(s), L + 2, [0, 0, -1]),

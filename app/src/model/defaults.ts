@@ -21,8 +21,15 @@ export const TUBO_MIN_POR_PESO: [pesoAteKg: number, tuboMinD: number][] = [
   [40, 22.22], // 7/8"
 ]
 
-export function tuboMinimo(pesoKg: number): number {
-  return (TUBO_MIN_POR_PESO.find(([ate]) => pesoKg <= ate) ?? TUBO_MIN_POR_PESO.at(-1)!)[1]
+// ponytail: PVC verga bem antes de quebrar; estimativa nossa por conta de flexão, sem teste de carga
+const PVC_MIN_POR_PESO: typeof TUBO_MIN_POR_PESO = [
+  [6, 20],
+  [15, 25],
+]
+
+export function tuboMinimo(pesoKg: number, tubo: Materiais['tubo'] = 'aluminio'): number {
+  const tabela = tubo === 'pvc' ? PVC_MIN_POR_PESO : TUBO_MIN_POR_PESO
+  return (tabela.find(([ate]) => pesoKg <= ate) ?? tabela.at(-1)!)[1]
 }
 
 export const MATERIAIS_PADRAO: Materiais = {

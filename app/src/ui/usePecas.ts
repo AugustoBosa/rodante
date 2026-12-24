@@ -19,12 +19,12 @@ export function usePecas(d: Design | null, ligar = true) {
       .catch((e) => setErro(String(e)))
   }, [ligar])
 
-  const chaves = d?.pecas.map((pc) => pc.chave).join('|') ?? ''
+  const chaves = d ? [...d.pecas, ...d.compradas].map((pc) => pc.chave).join('|') : ''
   useEffect(() => {
     if (!d || !ligar) return
     let vivo = true
     const t = setTimeout(() => {
-      for (const pc of d.pecas)
+      for (const pc of [...d.pecas, ...d.compradas])
         cad
           .peca(pc.spec)
           .then((r) => vivo && setPecas((x) => ({ ...x, [pc.chave]: r })))

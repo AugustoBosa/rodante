@@ -137,6 +137,7 @@ export function validarProjeto(x: unknown): Projeto | null {
       rodaLargura: num(mt.rodaLargura, m.rodaLargura)!,
       eixoD: num(mt.eixoD, m.eixoD)!,
       parafusoD: num(mt.parafusoD, m.parafusoD)!,
+      ...((mt.conexao === 'mista' || mt.conexao === 'comprada') && { conexao: mt.conexao }),
     },
     ajustes: {
       folgaLateralCm: num(aj.folgaLateralCm, a.folgaLateralCm)!,

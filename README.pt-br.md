@@ -8,6 +8,7 @@ Site gratuito e de código aberto que gera o projeto de uma **cadeira de rodas p
 - modelo 3D do quadro com cotas e vista explodida;
 - lista de materiais (BOM) e lista de cortes de tubo (CSV);
 - arquivos **STL** das conexões impressas (tê, cotovelo, suporte do eixo, ponteira, clip da sela) e **STEP** de cada peça e do conjunto montado;
+- com tubo de **PVC**, a opção de usar tês e joelhos soldáveis de loja (20, 25, 32 ou 40 mm), com ou sem impressora 3D;
 - passo a passo de montagem e alertas de segurança;
 - um pacote `.zip` com tudo, um link compartilhável e a prancha pronta para imprimir em PDF.
 

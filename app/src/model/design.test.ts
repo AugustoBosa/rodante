@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { alcance, comprimentoClip, computeDesign, pvcPeloPeso, raioExterno, recuo } from './design'
 import { bom, cintas, comprados, cortes, csv } from './bom'
+import { comConexao, comTubo, conexaoDe, PVC_SOLDAVEL } from './conexoesPvc'
 import { validarProjeto } from '../store'
 import { AJUSTES_PADRAO, ANTITOMBO, FITA_L, GARUPA_FRACAO, MATERIAIS_PADRAO, PEITO_FRACAO, SEGMENTO_MIN_MM } from './defaults'
 import type { Projeto } from './types'
@@ -233,4 +234,80 @@ test('anti-tombo: duas rodinhas acima do chão, só na traseira', () => {
   expect(bom(srd, d).find((l) => l.item === 'Roda')!.qtd).toBe(2)
   expect(bom(srd, d).find((l) => l.item === 'Rodinha anti-tombo')!.qtd).toBe(2)
   expect(computeDesign({ ...srd, tipo: 'quatro', antitombo: true }).rodas).toHaveLength(4)
+})
+
+const pvc = (p: Projeto, conexao: 'mista' | 'comprada', bitola = 25): Projeto => ({ ...p, cao: { ...p.cao, pesoKg: 10 }, materiais: comConexao({ ...p.materiais, tuboD: bitola }, conexao) })
+
+test.each([20, 25, 32, 40])('PVC %i mm: cortes seguem a tabela da loja', (b) => {
+  const t = PVC_SOLDAVEL[b]
+  for (const c of ['mista', 'comprada'] as const) {
+    const p = pvc(labrador, c, b)
+    const d = computeDesign(p)
+    expect(erros(p)).toEqual([])
+    const yC = Math.abs(d.juntas.find((j) => j.spec.tipo === 'cotovelo')!.pos[1])
+    // barra: cada ponta para a (centro → face − bolsa) do centro do joelho
+    expect(d.tubos.find((x) => x.id === 'barra-t')!.comprimento).toBe(Math.round(2 * yC - 2 * (t.face90 - t.bolsa)))
+    // toco: duas bolsas e 2 mm entre as faces
+    expect(d.tubos.find((x) => x.id === 'E-tocot-0')!.comprimento).toBe(Math.round(2 * t.bolsa + 2))
+  }
+})
+
+test('PVC: a diagonal fica a 45° e cada joelho aponta para o tubo dela', () => {
+  const d = computeDesign(pvc(labrador, 'mista'))
+  for (const l of ['E', 'D']) {
+    const t = d.tubos.find((x) => x.id === `${l}-diag-0`)!
+    const u = t.b.map((v, i) => (v - t.a[i]) / Math.hypot(...t.b.map((w, k) => w - t.a[k])))
+    expect(Math.abs(u[0])).toBeCloseTo(Math.SQRT1_2)
+    expect(Math.abs(u[2])).toBeCloseTo(Math.SQRT1_2)
+    for (const [id, s] of [['joelhot', 1], ['joelhop', -1]] as const) {
+      const j = d.juntas.find((x) => x.id === `${l}-${id}-0`)!
+      const braco = j.ex.map((v, i) => (j.ey[i] - v) * Math.SQRT1_2) // segunda boca, a 135° da primeira
+      braco.forEach((v, i) => expect(v).toBeCloseTo(s * u[i]))
+    }
+  }
+})
+
+test('PVC: mista imprime só suporte, ponteira e clip; comprada não imprime nada e deixa a roda em pé', () => {
+  const m = computeDesign(pvc(labrador, 'mista'))
+  expect(m.pecas.map((x) => x.spec.tipo).sort()).toEqual(['clipSela', 'ponteira', 'suporteEixo'])
+  expect(m.rodas[0].giro).not.toBe(0)
+  const c = computeDesign(pvc(labrador, 'comprada'))
+  expect(c.pecas).toEqual([])
+  expect(c.rodas[0].giro).toBeCloseTo(0)
+  // a perna passa do eixo: o cap fica centrado nele
+  const perna = c.tubos.find((x) => x.id === 'E-perna-0')!
+  expect(c.rodas[0].pos[2] - perna.b[2]).toBeCloseTo(PVC_SOLDAVEL[25].bolsa / 2)
+})
+
+test('PVC: lista traz conexões, adesivo e só os parafusos das peças impressas', () => {
+  const p = pvc(labrador, 'mista')
+  const l = bom(p, computeDesign(p))
+  expect(l.find((x) => x.item === 'Tê 90° soldável 25 mm')?.qtd).toBe(6)
+  expect(l.find((x) => x.item === 'Joelho 45° soldável 25 mm')?.qtd).toBe(4)
+  expect(l.find((x) => x.item === 'Joelho 90° soldável 25 mm')?.qtd).toBe(2)
+  expect(l.find((x) => x.item === 'Adesivo para PVC')).toBeTruthy()
+  expect(l.find((x) => x.item === 'Parafuso de trava do tubo')?.qtd).toBe(4) // 2 suportes + 2 ponteiras
+  const c = pvc(labrador, 'comprada')
+  expect(bom(c, computeDesign(c)).some((x) => x.item === 'Parafuso de trava do tubo' || x.item.includes('impresso'))).toBe(false)
+})
+
+test('PVC: roda não encosta nas conexões de loja', () => {
+  for (const b of [20, 25, 32, 40])
+    for (const c of ['mista', 'comprada'] as const)
+      for (const g of [0, 5, 10]) {
+        const p = pvc(labrador, c, b)
+        const d = computeDesign({ ...p, ajustes: { ...p.ajustes, cambagemGraus: g } })
+        const r = d.rodas[0]
+        const yC = Math.abs(d.juntas.find((j) => j.spec.tipo === 'cotovelo')!.pos[1])
+        const topo = Math.abs(r.pos[1]) - (r.d / 2) * Math.abs(Math.sin(r.giro)) - (r.largura / 2) * Math.cos(r.giro)
+        expect(topo - yC - PVC_SOLDAVEL[b].externo / 2).toBeGreaterThanOrEqual(4.99)
+      }
+})
+
+test('troca de tubo: PVC vai para bitola da loja, alumínio volta à polegada; conexão fora da tabela é impressa', () => {
+  const m = comTubo(MATERIAIS_PADRAO, 'pvc')
+  expect([m.tuboD, m.tuboParede]).toEqual([25, 1.7])
+  expect(comTubo(m, 'aluminio').tuboD).toBe(MATERIAIS_PADRAO.tuboD)
+  expect(conexaoDe({ ...MATERIAIS_PADRAO, tubo: 'pvc', conexao: 'mista' })).toBe('impressa')
+  expect(validarProjeto(JSON.parse(JSON.stringify(pvc(srd, 'mista'))))?.materiais.conexao).toBe('mista')
 })

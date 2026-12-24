@@ -1,6 +1,6 @@
 import { strToU8, zipSync } from 'fflate'
 import type { Design, PecaLista, Projeto } from './model/types'
-import { bom, cortes, csv } from './model/bom'
+import { bom, conexoesLoja, cortes, csv } from './model/bom'
 import { passos } from './model/passos'
 import { textoEstabilidade, TIPOS } from './model/design'
 import { dataHoraLocal, idioma, tr } from './i18n'
@@ -70,9 +70,14 @@ function leiaMe(p: Projeto, d: Design): string {
     tr('ALERTAS', 'ALERTS'),
     ...d.alertas.map((a) => `  [${a.nivel}] ${a.texto}`),
     '',
-    tr('IMPRESSÃO (pasta stl/, o número no nome é a quantidade)', 'PRINTING (stl/ folder, the number in the name is the quantity)'),
-    ...d.pecas.map((pc) => `  ${pc.nome} ×${pc.qtd}: ${DICA_IMPRESSAO[pc.spec.tipo]}`),
-    '',
+    ...(d.pecas.length
+      ? [
+          tr('IMPRESSÃO (pasta stl/, o número no nome é a quantidade)', 'PRINTING (stl/ folder, the number in the name is the quantity)'),
+          ...d.pecas.map((pc) => `  ${pc.nome} ×${pc.qtd}: ${DICA_IMPRESSAO[pc.spec.tipo]}`),
+          '',
+        ]
+      : []),
+    ...(d.compradas.length ? [tr('CONEXÕES PARA COMPRAR', 'FITTINGS TO BUY'), ...conexoesLoja(d).map((pc) => `  ${pc.nome} ×${pc.qtd}`), ''] : []),
     tr('MONTAGEM', 'ASSEMBLY'),
     ...passos(p, d).flatMap((x, i) => [`  ${i + 1}. ${x.titulo}: ${x.texto}`, ...(x.alerta ? [`     ! ${x.alerta}`] : [])]),
     '',

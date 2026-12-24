@@ -10,9 +10,11 @@ const COR_TIPO = {
   suporteEixo: '#3f8f98', // petróleo
   clipSela: '#c4648f', // rosa
   cupom: '#8e897e', // cinza: não vai na cadeira
+  loja: '#a5714a', // marrom do PVC soldável: conexões compradas
 } as const
 
 export function corPeca(s: SpecPeca): string {
+  if (s.compra) return s.tipo === 'clipSela' ? COR_CINTA : COR_TIPO.loja
   if (s.tipo === 'te') return s.angulo >= 90 ? COR_TIPO.te90 : COR_TIPO.te45
   return COR_TIPO[s.tipo]
 }

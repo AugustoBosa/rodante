@@ -6,6 +6,7 @@ import { RACAS, nomeRaca } from '../data/racas'
 import { formatoNumero, tr } from '../i18n'
 import { AJUSTES_PADRAO, LIMITE_PESO_KG, MATERIAIS_PADRAO, MEDIDAS_VAZIAS, PVC_PESO_LIMITE_KG, PVC_PESO_MAX_KG, tuboMinimo } from '../model/defaults'
 import { LETRA_TIPO, medidasDoTipo, pvcPeloPeso, TIPOS, validarCampo } from '../model/design'
+import { BITOLAS_PVC, comBitola, comConexao, comTubo, conexaoDe, CONEXOES } from '../model/conexoesPvc'
 import type { Cao, Materiais, Medidas, Projeto, TipoCadeira } from '../model/types'
 import { gravarRascunho, lerRascunho, limparRascunho, novoId, salvar } from '../store'
 import { ir } from '../rota'
@@ -45,7 +46,7 @@ const MEDIDAS: { k: keyof Medidas; ilus: QualMedida; rotulo: string; como: strin
   { k: 'alturaCostasCm', ilus: 'alturaCostas', rotulo: tr('Altura das costas', 'Back height'), como: tr('Com o cão em pé, da linha das costas até o chão. Use para conferir as outras medidas.', 'With the dog standing, from the back line to the ground. Used to cross-check the other measurements.') },
 ]
 
-const TUBOS_COMUNS = [12.7, 15.88, 19.05, 22.22, 25.4]
+const TUBOS_ALUMINIO = [12.7, 15.88, 19.05, 22.22, 25.4]
 
 const SUBTITULO = [
   tr('O nome serve para achar o projeto depois. A raça só ajuda a conferir as medidas.', 'The name helps you find the project later. The breed only helps cross-check the measurements.'),
@@ -59,13 +60,13 @@ function inicial(): Rascunho {
   const r = lerRascunho() as Partial<Rascunho> | null
   const cao = { nome: '', raca: '', pesoKg: 0, ...r?.cao }
   const materiais = { ...MATERIAIS_PADRAO, ...r?.materiais }
-  if (materiais.tubo === 'pvc' && pvcPeloPeso(cao.pesoKg) === 'bloqueado') materiais.tubo = 'aluminio'
+  const bloqueado = materiais.tubo === 'pvc' && pvcPeloPeso(cao.pesoKg) === 'bloqueado'
   return {
     passo: r?.passo ?? 0,
     tipo: r?.tipo ?? 'traseira',
     cao,
     medidas: { ...MEDIDAS_VAZIAS, ...r?.medidas },
-    materiais,
+    materiais: bloqueado ? comTubo(materiais, 'aluminio') : materiais,
     avisoVet: r?.avisoVet ?? false,
   }
 }
@@ -91,6 +92,7 @@ export function Wizard() {
   const [mostrarErros, setMostrarErros] = useState(false)
   const titulo = useRef<HTMLHeadingElement>(null)
   const erros = errosDoPasso(r, r.passo)
+  const conexao = conexaoDe(r.materiais)
   const err = (k: string) => (mostrarErros ? erros[k] : null)
   const raca = RACAS.find((x) => x.id === r.cao.raca)
   const medidasTipo = MEDIDAS.filter((m) => medidasDoTipo(r.tipo).includes(m.k))
@@ -230,7 +232,7 @@ export function Wizard() {
                     vazioSeZero
                     onChange={(pesoKg) =>
                       // peso alto demais para PVC: troca para alumínio (a opção fica bloqueada no passo dos materiais)
-                      setR((x) => ({ ...x, cao: { ...x.cao, pesoKg }, materiais: x.materiais.tubo === 'pvc' && pvcPeloPeso(pesoKg) === 'bloqueado' ? { ...x.materiais, tubo: 'aluminio' } : x.materiais }))
+                      setR((x) => ({ ...x, cao: { ...x.cao, pesoKg }, materiais: x.materiais.tubo === 'pvc' && pvcPeloPeso(pesoKg) === 'bloqueado' ? comTubo(x.materiais, 'aluminio') : x.materiais }))
                     }
                     erro={err('pesoKg')}
                     ajuda={raca?.pesoKg ? tr('Comum para {nomeRaca}: {pesoKg0}–{pesoKg1} kg', 'Typical for {nomeRaca}: {pesoKg0}–{pesoKg1} kg', { nomeRaca: nomeRaca(raca), pesoKg0: raca.pesoKg[0], pesoKg1: raca.pesoKg[1] }) : undefined}
@@ -296,7 +298,7 @@ export function Wizard() {
                     const pvc = t === 'pvc' ? pvcPeloPeso(r.cao.pesoKg) : 'ok'
                     return (
                       <label key={t} className="opcao">
-                        <input type="radio" name="tubo" disabled={pvc === 'bloqueado'} checked={r.materiais.tubo === t} onChange={() => set('materiais', { tubo: t })} />
+                        <input type="radio" name="tubo" disabled={pvc === 'bloqueado'} checked={r.materiais.tubo === t} onChange={() => set('materiais', comTubo(r.materiais, t))} />
                         <h3>{t === 'aluminio' ? tr('Alumínio', 'Aluminum') : 'PVC'}</h3>
                         <span className="mudo">
                           {t === 'aluminio'
@@ -315,26 +317,38 @@ export function Wizard() {
                     )
                   })}
                 </fieldset>
+                {r.materiais.tubo === 'pvc' && (
+                  <fieldset className="opcoes" style={{ gridTemplateColumns: '1fr', marginBottom: 22 }}>
+                    <legend className="rotulo" style={{ fontWeight: 700, marginBottom: 8, padding: 0 }}>{tr('Conexões', 'Connectors')}</legend>
+                    {CONEXOES.map((c) => (
+                      <label key={c.id} className="opcao">
+                        <input type="radio" name="conexao" checked={conexao === c.id} onChange={() => set('materiais', comConexao(r.materiais, c.id))} />
+                        <h3>{c.nome}</h3>
+                        <span className="mudo">{c.desc}</span>
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
                 <div className="grade-campos">
                   <div>
-                    <Campo
+                    {conexao !== 'impressa' ? <p className="rotulo" style={{ fontWeight: 700, margin: '0 0 8px' }}>{tr('Ø externo do tubo', 'Tube outer Ø')} (mm)</p> : <Campo
                       rotulo={tr('Ø externo do tubo', 'Tube outer Ø')}
                       unidade="mm"
                       passo={0.01}
                       valor={r.materiais.tuboD}
                       onChange={(tuboD) => set('materiais', { tuboD })}
                       erro={err('tuboD')}
-                      ajuda={tr('Recomendado para {v} kg: ≥ {tuboMinimo} mm. Meça com paquímetro.', 'Recommended for {v} kg: ≥ {tuboMinimo} mm. Measure with calipers.', { v: r.cao.pesoKg || '?', tuboMinimo: tuboMinimo(r.cao.pesoKg) })}
-                    />
+                      ajuda={tr('Recomendado para {v} kg: ≥ {tuboMinimo} mm. Meça com paquímetro.', 'Recommended for {v} kg: ≥ {tuboMinimo} mm. Measure with calipers.', { v: r.cao.pesoKg || '?', tuboMinimo: tuboMinimo(r.cao.pesoKg, r.materiais.tubo) })}
+                    />}
                     <div className="tubos-comuns" role="group" aria-label={tr('Diâmetros comuns', 'Common diameters')}>
-                      {TUBOS_COMUNS.map((d) => (
-                        <button key={d} type="button" className="btn btn-pequeno" aria-pressed={r.materiais.tuboD === d} onClick={() => set('materiais', { tuboD: d })}>
+                      {(r.materiais.tubo === 'pvc' ? BITOLAS_PVC : TUBOS_ALUMINIO).map((d) => (
+                        <button key={d} type="button" className="btn btn-pequeno" aria-pressed={r.materiais.tuboD === d} onClick={() => set('materiais', r.materiais.tubo === 'pvc' ? comBitola(r.materiais, d) : { tuboD: d })}>
                           {formatoNumero(d)}
                         </button>
                       ))}
                     </div>
                   </div>
-                  <Campo rotulo={tr('Parede do tubo', 'Tube wall')} unidade="mm" valor={r.materiais.tuboParede} onChange={(tuboParede) => set('materiais', { tuboParede })} erro={err('tuboParede')} />
+                  {conexao === 'impressa' && <Campo rotulo={tr('Parede do tubo', 'Tube wall')} unidade="mm" valor={r.materiais.tuboParede} onChange={(tuboParede) => set('materiais', { tuboParede })} erro={err('tuboParede')} />}
                   <Campo rotulo={tr('Ø da roda', 'Wheel Ø')} unidade="mm" passo={1} valor={r.materiais.rodaD} onChange={(rodaD) => set('materiais', { rodaD })} erro={err('rodaD')} ajuda={tr('Roda menor deixa o quadro mais baixo e estável.', 'A smaller wheel makes the frame lower and steadier.')} />
                   <Campo rotulo={tr('Largura da roda', 'Wheel width')} unidade="mm" passo={1} valor={r.materiais.rodaLargura} onChange={(rodaLargura) => set('materiais', { rodaLargura })} erro={err('rodaLargura')} />
                   <Campo rotulo={tr('Ø do eixo da roda', 'Wheel axle Ø')} unidade="mm" passo={1} valor={r.materiais.eixoD} onChange={(eixoD) => set('materiais', { eixoD })} erro={err('eixoD')} ajuda={tr('Diâmetro do furo do rolamento. Vira o parafuso-eixo.', 'Bearing bore diameter. Becomes the axle bolt.')} />
@@ -361,6 +375,7 @@ export function Wizard() {
                   <dd>
                     {r.materiais.tubo === 'aluminio' ? tr('Alumínio', 'Aluminum') : 'PVC'} Ø {r.materiais.tuboD} × {r.materiais.tuboParede} mm
                   </dd>
+                  {r.materiais.tubo === 'pvc' && <Fragmento dt={tr('Conexões', 'Connectors')} dd={CONEXOES.find((c) => c.id === conexao)!.nome} />}
                   <dt>{tr('Roda', 'Wheel')}</dt>
                   <dd>
                     Ø {r.materiais.rodaD} × {r.materiais.rodaLargura} mm, {tr('eixo', 'axle')} {r.materiais.eixoD} mm

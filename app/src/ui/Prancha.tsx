@@ -8,7 +8,8 @@ import { usePecas } from './usePecas'
 import { corPeca } from './coresPecas'
 import { cad } from '../cad/cliente'
 import { computeDesign, medidasDoTipo, pvcPeloPeso, specCupom, textoEstabilidade, TIPOS, validarCampo } from '../model/design'
-import { bom, cortes, csv } from '../model/bom'
+import { bom, conexoesLoja, cortes, csv } from '../model/bom'
+import { BITOLAS_PVC, comBitola, comConexao, comTubo, conexaoDe, CONEXOES } from '../model/conexoesPvc'
 import { estadoNoPasso, passos as montarPassos } from '../model/passos'
 import { FOLGAS_CUPOM, LIMITES, PVC_PESO_LIMITE_KG } from '../model/defaults'
 import type { Ajustes, Design, Materiais, Medidas, Projeto, TipoCadeira } from '../model/types'
@@ -37,7 +38,7 @@ const CAMPOS_MEDIDAS: [keyof Medidas, string][] = [
   ['larguraCm', tr('Largura do corpo', 'Body width')],
   ['alturaCostasCm', tr('Altura das costas', 'Back height')],
 ]
-const CAMPOS_MATERIAIS: [keyof Omit<Materiais, 'tubo'>, string, boolean][] = [
+const CAMPOS_MATERIAIS: [keyof Omit<Materiais, 'tubo' | 'conexao'>, string, boolean][] = [
   ['tuboD', tr('Ø externo do tubo', 'Tube outer Ø'), false],
   ['tuboParede', tr('Parede do tubo', 'Tube wall'), true],
   ['rodaD', tr('Ø da roda', 'Wheel Ø'), false],
@@ -102,6 +103,7 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
   const vista = useRef<Vista3DHandle>(null)
   const ultimo = useRef<Design | null>(null)
 
+  const conexao = conexaoDe(p.materiais)
   const ruins = invalidos(p)
   const d = useMemo(() => (ruins.length ? ultimo.current : computeDesign(p)), [p, ruins.length])
   if (d) ultimo.current = d
@@ -132,7 +134,7 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
     if (!d) return
     setStatus(tr('Montando o pacote…', 'Building the package…'))
     const stls = Object.fromEntries(Object.entries(pecas).map(([k, v]) => [k, v.stl]))
-    stls.cupom = (await cad.peca(specCupom(p))).stl
+    if (d.pecas.length) stls.cupom = (await cad.peca(specCupom(p))).stl
     const steps = Object.fromEntries(await Promise.all(d.pecas.map(async (pc) => [pc.chave, await cad.step(pc.spec)] as const)))
     baixar(`rodante_${nomeArq}.zip`, await pacoteZip(p, d, stls, steps, await stepConjunto(d)))
     setStatus(tr('Pacote baixado', 'Package downloaded'))
@@ -249,7 +251,7 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
             <div className="campo">
               <label htmlFor="p-tubo">{tr('Tubo', 'Tube')}</label>
               <div className="entrada">
-                <select id="p-tubo" value={p.materiais.tubo} onChange={(e) => setMat({ tubo: e.target.value as Materiais['tubo'] })}>
+                <select id="p-tubo" value={p.materiais.tubo} onChange={(e) => setMat(comTubo(p.materiais, e.target.value as Materiais['tubo']))}>
                   <option value="aluminio">{tr('Alumínio', 'Aluminum')}</option>
                   <option value="pvc" disabled={pvcPeloPeso(p.cao.pesoKg) === 'bloqueado'}>
                     {pvcPeloPeso(p.cao.pesoKg) === 'bloqueado' ? tr('PVC (só até ~{PVC_PESO_LIMITE_KG} kg)', 'PVC (only up to ~{PVC_PESO_LIMITE_KG} kg)', { PVC_PESO_LIMITE_KG }) : 'PVC'}
@@ -257,13 +259,38 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
                 </select>
               </div>
             </div>
-            {CAMPOS_MATERIAIS.filter(([, , av]) => !av || modo === 'avancado').map(([k, r]) => (
+            {p.materiais.tubo === 'pvc' && (
+              <div className="campo">
+                <label htmlFor="p-conexao">{tr('Conexões', 'Connectors')}</label>
+                <div className="entrada">
+                  <select id="p-conexao" value={conexao} onChange={(e) => setMat(comConexao(p.materiais, e.target.value as Materiais['conexao']))} aria-describedby="p-conexao-ajuda">
+                    {CONEXOES.map((c) => (
+                      <option key={c.id} value={c.id}>{c.nome}</option>
+                    ))}
+                  </select>
+                </div>
+                <p className="ajuda" id="p-conexao-ajuda">{CONEXOES.find((c) => c.id === conexao)!.desc}</p>
+              </div>
+            )}
+            {conexao !== 'impressa' && (
+              <div className="campo">
+                <label htmlFor="p-bitola">{tr('Ø externo do tubo', 'Tube outer Ø')}</label>
+                <div className="entrada">
+                  <select id="p-bitola" value={p.materiais.tuboD} onChange={(e) => setMat(comBitola(p.materiais, Number(e.target.value)))}>
+                    {BITOLAS_PVC.map((b) => (
+                      <option key={b} value={b}>{b} mm</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+            {CAMPOS_MATERIAIS.filter(([k, , av]) => (!av || modo === 'avancado') && !(conexao !== 'impressa' && (k === 'tuboD' || k === 'tuboParede'))).map(([k, r]) => (
               <Campo key={k} rotulo={r} unidade="mm" passo={k === 'tuboD' ? 0.01 : 0.5} valor={p.materiais[k]} onChange={(v) => setMat({ [k]: v })} erro={validarCampo(k, p.materiais[k])} />
             ))}
           </fieldset>
           <fieldset>
             <legend>{tr('Rodas e equilíbrio', 'Wheels and balance')}</legend>
-            {CAMPOS_RODAS.filter(([k, , , , av]) => (!av || modo === 'avancado') && !(k === 'avancoEixoCm' && p.tipo === 'quatro')).map(([k, r, un, ajuda]) => (
+            {CAMPOS_RODAS.filter(([k, , , , av]) => (!av || modo === 'avancado') && !(k === 'avancoEixoCm' && p.tipo === 'quatro') && !(k === 'cambagemGraus' && conexao === 'comprada')).map(([k, r, un, ajuda]) => (
               <Campo key={k} rotulo={r} unidade={un} passo={0.5} valor={p.ajustes[k]} onChange={(v) => setAj({ [k]: v })} erro={validarCampo(k, p.ajustes[k])} ajuda={ajuda || undefined} />
             ))}
             {p.tipo === 'traseira' && (
@@ -280,7 +307,7 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
           {modo === 'avancado' && (
             <fieldset>
               <legend>{tr('Ajustes finos', 'Fine tuning')}</legend>
-              {CAMPOS_AJUSTES.map(([k, r, un, ajuda]) => (
+              {CAMPOS_AJUSTES.filter(([k]) => conexao !== 'comprada' || !['folgaImpressao', 'paredeConexao', 'profundidade'].includes(k)).map(([k, r, un, ajuda]) => (
                 <Campo key={k} rotulo={r} unidade={un} passo={un === 'mm' && k === 'folgaImpressao' ? 0.05 : 0.5} valor={p.ajustes[k]} onChange={(v) => setAj({ [k]: v })} erro={validarCampo(k, p.ajustes[k])} ajuda={ajuda || undefined} />
               ))}
             </fieldset>
@@ -380,17 +407,17 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
         {d && (
           <>
             <div className="aba" role="tabpanel" id="painel-pecas" aria-labelledby="aba-pecas" hidden={aba !== 'pecas'}>
-              <h2>{tr('Peças para imprimir', 'Parts to print')}</h2>
-              <p className="mudo">
+              {d.pecas.length > 0 && <h2>{tr('Peças para imprimir', 'Parts to print')}</h2>}
+              {d.pecas.length > 0 && <p className="mudo">
                 {tr('PETG, 4 paredes, 40% de preenchimento. Imprima uma peça e teste o encaixe no tubo antes das outras.', 'PETG, 4 walls, 40% infill. Print one part and test the fit on the tube before the others.')}
-              </p>
+              </p>}
               <p>
                 <button className="btn btn-pequeno nao-imprimir" disabled={!prontas || erros.length > 0} onClick={baixarConjunto}>
                   <Download className="ico" aria-hidden="true" />
                   {tr('Conjunto montado (.step)', 'Full assembly (.step)')}
                 </button>
               </p>
-              <div className="teste-folga nao-imprimir">
+              {d.pecas.length > 0 && <div className="teste-folga nao-imprimir">
                 <h3>{tr('Comece pela peça de teste', 'Start with the test part')}</h3>
                 <p>{tr('Um anel por folga; os sulcos por fora contam o anel. Qual entrou firme no seu tubo?', 'One ring per clearance; the grooves outside count the ring. Which one fits your tube snugly?')}</p>
                 <div className="acoes" role="group" aria-label={tr('Folga de impressão', 'Print clearance')}>
@@ -404,7 +431,7 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
                     STL
                   </button>
                 </div>
-              </div>
+              </div>}
               <div className="pecas">
                 {d.pecas.map((pc) => {
                   const r = pecas[pc.chave]
@@ -433,6 +460,23 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
                   )
                 })}
               </div>
+              {d.compradas.length > 0 && (
+                <>
+                  <h2>{tr('Conexões para comprar', 'Fittings to buy')}</h2>
+                  <p className="mudo">{tr('Loja de material de construção: PVC marrom soldável, de água fria. A linha branca de esgoto tem outras medidas.', 'Metric solvent-weld pressure PVC. Drain fittings and inch-size fittings have other dimensions.')}</p>
+                  <div className="pecas">
+                    {conexoesLoja(d).map((pc) => (
+                      <div key={pc.chave} className="peca" tabIndex={0} onPointerEnter={() => setDestaque(pc.chave)} onPointerLeave={() => setDestaque(null)} onFocus={() => setDestaque(pc.chave)} onBlur={() => setDestaque(null)}>
+                        <div className="mini">{pecas[pc.chave] && <MiniPeca mesh={pecas[pc.chave].mesh} cor={corPeca(pc.spec)} rotulo={`${tr('Prévia', 'Preview')}: ${pc.nome}`} ativo={destaque === pc.chave} />}</div>
+                        <div>
+                          <div className="qtd">×{pc.qtd}</div>
+                          <h3><span className="amostra" style={{ background: corPeca(pc.spec) }} aria-hidden="true" />{pc.nome}</h3>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="aba" role="tabpanel" id="painel-bom" aria-labelledby="aba-bom" hidden={aba !== 'bom'}>

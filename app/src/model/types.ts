@@ -24,6 +24,7 @@ export interface Materiais {
   rodaLargura: number
   eixoD: number // Ø do parafuso-eixo da roda
   parafusoD: number // parafuso que trava o tubo na conexão (0 = sem)
+  conexao?: 'impressa' | 'mista' | 'comprada' // só com tubo de PVC; ausente = impressa
 }
 
 /** Botões de calibração (modo Avançado). */
@@ -62,6 +63,7 @@ export interface ParamsImpressao {
   parede: number
   profundidade: number
   parafusoD: number
+  compra?: { face: number } // peça de loja, não impressa: mm do centro à face da bolsa
 }
 
 export type SpecPeca = ParamsImpressao &
@@ -119,7 +121,8 @@ export interface Design {
   juntas: Junta[]
   rodas: Roda[]
   xCao: number // onde fica o quadril (traseira) ou o ombro (dianteira e 4 rodas)
-  pecas: PecaLista[]
+  pecas: PecaLista[] // para imprimir
+  compradas: PecaLista[] // conexões de loja (e as voltas de fita que fazem o papel do clip)
   alertas: Alerta[]
   cotas: {
     alturaTrilho: number
