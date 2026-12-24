@@ -27,6 +27,7 @@ export default function PalcoProjeto({ p, ligarCad = false, cao = true, andar, g
       tuboD={p.materiais.tuboD}
       tipo={p.tipo}
       cao={cao ? p.medidas : null}
+      raca={p.cao.raca}
       andar={andar}
       girar={girar}
       controles={controles}

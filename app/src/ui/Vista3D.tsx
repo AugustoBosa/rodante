@@ -243,8 +243,8 @@ const ESPUMA_PEITO = [0.62, 0.88] as const // parte de baixo do anel do peitoral
  * nas rodas não andam. Desenha o que segura o corpo (cintas, anéis de perna ou funda), a cinta de barriga,
  * os estribos e o arnês (peitoral ou de quadril) ligado às ponteiras.
  */
-function CaoNoQuadro({ med, d, tipo, andar, onCorpo, fixacao: f, soCintas = false }: { med: Medidas; d: Design; tipo: TipoCadeira; fixacao: Fixacao; andar: boolean; onCorpo: (b: Box3) => void; soCintas?: boolean }) {
-  const cao = useCao(med, tipo)
+function CaoNoQuadro({ med, raca, d, tipo, andar, onCorpo, fixacao: f, soCintas = false }: { med: Medidas; raca?: string; d: Design; tipo: TipoCadeira; fixacao: Fixacao; andar: boolean; onCorpo: (b: Box3) => void; soCintas?: boolean }) {
+  const cao = useCao(med, tipo, raca)
   const m = cao.marcos
   const ombro = tipo === 'traseira' ? d.xCao - m.quadril : d.xCao
   const H = d.cotas.alturaTrilho
@@ -349,6 +349,7 @@ interface Props {
   tipo: TipoCadeira
   cotas?: boolean
   explodir?: number // 0 = montado, 1 = explodido
+  raca?: string
   cao?: Medidas | null
   destaque?: string | null
   andar?: boolean
@@ -393,7 +394,7 @@ function Camera({ caixa, folga, inicial, ctl, onOlhar }: { caixa: Box3; folga: n
 }
 
 export const Vista3D = forwardRef<Vista3DHandle, Props>(function Vista3D(
-  { design: d, meshes, tuboD, eixoD = 8, tipo, cotas = false, explodir = 0, cao, destaque, andar = false, controles = true, girar = false, ativo = true, folga = 1.15, inicial = 'iso', guia, fixacao = FIXACAO_PADRAO },
+  { design: d, meshes, tuboD, eixoD = 8, tipo, cotas = false, explodir = 0, cao, raca, destaque, andar = false, controles = true, girar = false, ativo = true, folga = 1.15, inicial = 'iso', guia, fixacao = FIXACAO_PADRAO },
   ref,
 ) {
   const ctl = useRef<OrbitControlsImpl>(null)
@@ -480,7 +481,7 @@ export const Vista3D = forwardRef<Vista3DHandle, Props>(function Vista3D(
       {guia?.ferragem && d.rodas.filter((r) => guia.estado.has(r.id)).map((r) => <Ferragem key={r.id} roda={r} eixoD={eixoD} chave={guia.chave} />)}
       {cao && (
         <Suspense fallback={null}>
-          <CaoNoQuadro fixacao={fixacao} med={cao} d={d} tipo={tipo} andar={anima && andar} onCorpo={setCorpo} soCintas={guia?.soCintas} />
+          <CaoNoQuadro fixacao={fixacao} med={cao} raca={raca} d={d} tipo={tipo} andar={anima && andar} onCorpo={setCorpo} soCintas={guia?.soCintas} />
         </Suspense>
       )}
       {cotas && (

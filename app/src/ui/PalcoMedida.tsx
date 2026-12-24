@@ -85,8 +85,8 @@ function Fita({ de, ate, n, texto }: { de: V3; ate: V3; n: V3; texto: string }) 
   )
 }
 
-function Cena({ med, foco }: { med: Medidas; foco: QualMedida }) {
-  const cao = useCao(med)
+function Cena({ med, foco, raca }: { med: Medidas; foco: QualMedida; raca?: string }) {
+  const cao = useCao(med, undefined, raca)
   const m = cao.marcos
   const { camera, size } = useThree()
   const alvo = useRef(new Vector3())
@@ -120,7 +120,7 @@ function Cena({ med, foco }: { med: Medidas; foco: QualMedida }) {
   )
 }
 
-export default function PalcoMedida({ med, foco, ativo = true }: { med: Medidas; foco: QualMedida; ativo?: boolean }) {
+export default function PalcoMedida({ med, foco, raca, ativo = true }: { med: Medidas; foco: QualMedida; raca?: string; ativo?: boolean }) {
   return (
     <Canvas
       className="cena"
@@ -131,7 +131,7 @@ export default function PalcoMedida({ med, foco, ativo = true }: { med: Medidas;
       aria-label={tr('Cão em 3D mostrando onde passar a fita métrica.', '3D dog showing where to place the tape measure.')}
     >
       <Suspense fallback={null}>
-        <Cena med={med} foco={foco} />
+        <Cena med={med} foco={foco} raca={raca} />
       </Suspense>
     </Canvas>
   )

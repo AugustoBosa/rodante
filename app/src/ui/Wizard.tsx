@@ -105,7 +105,13 @@ export function Wizard() {
     if (!m.alturaCostasCm && raca?.alturaCm) m.alturaCostasCm = (raca.alturaCm[0] + raca.alturaCm[1]) / 2
     return m
   }, [r.medidas, raca])
-  const provisorio = useMemo(() => projetoProvisorio(r.tipo, medidasPalco, r.materiais), [r.tipo, medidasPalco, r.materiais])
+  const provisorio = useMemo(() => {
+    const m = { ...medidasPalco }
+    const h = m.alturaCostasCm
+    if (raca?.prop && h) (['alturaPernaCm', 'alturaPernaDianteiraCm', 'comprimentoCm', 'larguraCm'] as const).forEach((k, i) => (m[k] ||= raca.prop![i] * h))
+    const p = projetoProvisorio(r.tipo, m, r.materiais)
+    return { ...p, cao: { ...p.cao, raca: r.cao.raca } }
+  }, [r.tipo, medidasPalco, r.materiais, r.cao.raca, raca])
 
   useEffect(() => {
     gravarRascunho(r)
@@ -154,7 +160,7 @@ export function Wizard() {
       <div className="wizard-palco">
         {tem3D ? (
           <Suspense fallback={reserva}>
-            {naMedida ? <PalcoMedida med={medidasPalco} foco={foco} /> : <PalcoProjeto p={provisorio} ligarCad={r.passo >= 3} folga={1.2} />}
+            {naMedida ? <PalcoMedida med={medidasPalco} foco={foco} raca={r.cao.raca} /> : <PalcoProjeto p={provisorio} ligarCad={r.passo >= 3} folga={1.2} />}
           </Suspense>
         ) : (
           reserva

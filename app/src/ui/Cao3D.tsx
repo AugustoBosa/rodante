@@ -9,8 +9,12 @@ import { COR, gradiente } from './tinta3d'
 import { movimentoReduzido } from './tela'
 
 // Shiba Inu de Quaternius (CC0), ver public/modelos/LICENCAS.txt.
-export const URL_CAO = `${import.meta.env.BASE_URL}modelos/shiba.glb`
-useGLTF.preload(URL_CAO)
+// As raças em COM_MODELO têm arquivo próprio, feito por scripts/racas.py com os ossos e animações dele.
+export const COM_MODELO = ['dachshund', 'pastor-alemao', 'pug']
+const urlCao = (raca = '') => {
+  const r = raca.replace(/-mini$/, '') // miniatura: mesmas proporções, outra escala
+  return `${import.meta.env.BASE_URL}modelos/${COM_MODELO.includes(r) ? r : 'shiba'}.glb`
+}
 
 /** Medidas do modelo cru (unidades do glTF), no referencial final: Z para cima, cabeça para -X. */
 interface Ref {
@@ -161,8 +165,8 @@ gl_Position.xy += normalize(nTela + 1e-6) * ${TRACO_PX.toFixed(1)} * 2.0 / uTela
 }
 
 /** Clona o cão (cada palco tem o seu), troca os materiais pelo traço de manual e mede. */
-export function useCao(med: Partial<Medidas>, apoio?: TipoCadeira) {
-  const { scene, animations } = useGLTF(URL_CAO)
+export function useCao(med: Partial<Medidas>, apoio?: TipoCadeira, raca?: string) {
+  const { scene, animations } = useGLTF(urlCao(raca))
   const base = useMemo(() => {
     const cena = clone(scene)
     // figura de manual: pelo em três tons + contorno; no tema escuro o papel é preto, então o pelo tem cor própria

@@ -385,6 +385,7 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
             cotas={cotas && !guia}
             explodir={explodir && !guia ? 1 : 0}
             cao={(passo ? passo.cintas : verCao && !explodir) ? p.medidas : null}
+            raca={p.cao.raca}
             destaque={destaque}
             guia={guia}
             fixacao={fixacao}
