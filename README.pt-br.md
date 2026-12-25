@@ -1,51 +1,37 @@
 # Rodante: cadeira de rodas para cachorro sob medida, grátis
 [![en](https://img.shields.io/badge/lang-en-red.svg)](README.md) [![pt-br](https://img.shields.io/badge/lang-pt--br-green.svg)](README.pt-br.md)
 
-**Usar online:** https://augustobosa.github.io/rodante/
+Você mede o seu cão e o site devolve o projeto de uma cadeira de rodas para construir em casa.
 
-Site gratuito e de código aberto que gera o projeto de uma **cadeira de rodas para cães** (traseira, dianteira ou de 4 rodas) a partir das medidas do animal. Em português e inglês. A pessoa informa as medidas e os materiais que tem e recebe:
+**▶ Usar online:** https://augustobosa.github.io/rodante/
 
-- modelo 3D do quadro com cotas e vista explodida;
-- lista de materiais (BOM) e lista de cortes de tubo (CSV);
-- arquivos **STL** das conexões impressas (tê, cotovelo, suporte do eixo, ponteira, clip da sela) e **STEP** de cada peça e do conjunto montado;
-- com tubo de **PVC**, a opção de usar tês e joelhos soldáveis de loja (20, 25, 32 ou 40 mm), com ou sem impressora 3D;
-- a escolha entre cintas, anéis de perna ou funda de tecido, mais cinta de barriga, estribos e almofadas, com uma lista de conferência de ajuste e pele;
-- passo a passo de montagem e alertas de segurança;
-- um pacote `.zip` com tudo, um link compartilhável e a prancha pronta para imprimir em PDF.
+![Tela inicial do Rodante, com um cão de exemplo na cadeira](docs/img/capa.png)
 
-Tudo roda no navegador. Não há conta nem servidor, e os projetos ficam no `localStorage` de quem usa.
+## Comece em 30 segundos
 
-> **Aviso:** nenhum projeto substitui a avaliação de um veterinário ou fisioterapeuta. O projeto é caseiro e não passou por teste de laboratório. Os valores padrão (folgas, Ø do tubo por peso, limite de 40 kg) são estimativas e ficam em `app/src/model/defaults.ts` para calibração.
+1. Escolha a cadeira que o veterinário indicou: traseira, dianteira ou de 4 rodas.
+2. Informe as medidas do cão (você vai precisar de uma fita métrica e de outra pessoa).
+3. Diga quais materiais você tem.
+4. Receba o projeto e siga o passo a passo.
 
-## Rodar
+## O que você consegue fazer
 
-```bash
-cd app
-npm install
-npm run dev      # http://localhost:5173
-npm test         # regras do quadro, peças CAD, link, pacote zip
-npm run build    # gera app/dist (site estático)
-```
+- Ver a cadeira em 3D, com as medidas e as peças separadas.
+- Saber o que comprar e em que tamanho cortar cada tubo.
+- Baixar as peças para imprimir em 3D.
+- Usar tubo de PVC com conexões de loja, com ou sem impressora 3D.
+- Escolher como o cão fica preso: cintas, anéis de perna ou funda de tecido.
+- Conferir o ajuste e os cuidados com a pele.
+- Salvar, imprimir em PDF ou mandar o link do projeto para alguém.
 
-## Publicar
+Gratuito, sem conta e sem cadastro. Em português e inglês.
 
-No ar em **https://augustobosa.github.io/rodante/**. O GitHub Pages publica a branch `gh-pages`, que contém só o `app/dist` compilado.
+> **Aviso:** nenhum projeto substitui a avaliação de um veterinário ou fisioterapeuta. Este é um projeto caseiro, sem teste de laboratório.
 
-- Automático: `.github/workflows/pages.yml` testa, compila e atualiza a `gh-pages` a cada push em `master`.
-- Manual, se o Actions estiver fora: rode `npm run build` em `app/` e envie o conteúdo de `app/dist` (mais um `.nojekyll`) para a branch `gh-pages`.
+## Para programadores
 
-## Estrutura
+Como rodar, estrutura e funcionamento: [docs/TECNICO.md](docs/TECNICO.md).
 
-| Pasta | O que tem |
-|---|---|
-| `app/src/model/` | Regras do quadro em TS puro (`design.ts`), BOM e cortes (`bom.ts`), botões de calibração (`defaults.ts`) |
-| `app/src/cad/` | Peças em Replicad (`pecas.ts`), rodando num Web Worker (`worker.ts`) |
-| `app/src/ui/` | Telas: início, wizard, prancha técnica com 3D, meus projetos |
-| `app/src/store.ts` | localStorage, link compartilhável e validação de dados importados |
-| `app/src/i18n.ts` | Português/inglês: cada texto leva as duas versões, `tr('pt', 'en')` |
+## Licença
 
-## Licenças
-
-- Código deste repositório: MIT (`LICENSE`).
-- `replicad`: MIT. `replicad-opencascadejs` (OpenCascade compilado para WASM): **LGPL-2.1**, usado sem modificação e carregado como biblioteca separada.
-- Faixas de peso e altura por raça: aproximações dos padrões AKC, usadas só como alerta.
+[MIT](LICENSE). A biblioteca de modelagem 3D (OpenCascade) tem licença própria, LGPL-2.1.

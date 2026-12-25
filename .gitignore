@@ -11,11 +11,15 @@ DESIGN.md
 PRODUCT.md
 RETOMAR.md
 CHANGELOG.md
+AGENTS.md
+.graphifyignore
 .claude/
 .impeccable/
 .obsidian/
 graphify-out/
-docs/
+/docs/*
+!/docs/TECNICO.md
+!/docs/img/
 wiki/
 workflow/
 atalhos/

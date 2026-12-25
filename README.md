@@ -1,51 +1,37 @@
 # Rodante: free custom dog wheelchair designer
 [![en](https://img.shields.io/badge/lang-en-red.svg)](README.md) [![pt-br](https://img.shields.io/badge/lang-pt--br-green.svg)](README.pt-br.md)
 
-**Use it online:** https://augustobosa.github.io/rodante/
+Measure your dog and the site gives you the plans for a wheelchair you can build at home.
 
-Free, open-source website that designs a **dog wheelchair** (rear, front or 4-wheel) from the animal's measurements. Available in Portuguese and English. You enter the measurements and the materials you have, and get:
+**▶ Open it:** https://augustobosa.github.io/rodante/
 
-- 3D model of the frame with dimensions and exploded view;
-- bill of materials (BOM) and tube cut list (CSV);
-- **STL** files for the 3D-printed connectors (tee, elbow, axle mount, end cap, saddle clip) and **STEP** files for each part and the full assembly;
-- with **PVC** pipe, the option of store-bought metric solvent-weld tees and elbows (20, 25, 32 or 40 mm), with or without a 3D printer;
-- a choice of straps, leg rings or fabric sling, plus belly strap, stirrups and padding, with a fit and skin checklist;
-- step-by-step assembly and safety warnings;
-- a `.zip` package with everything, a shareable link and a print-ready PDF sheet.
+![Rodante home screen, with a sample dog in the wheelchair](docs/img/capa.png)
 
-Everything runs in the browser. No account, no server; projects are stored in the user's `localStorage`.
+## Start in 30 seconds
 
-> **Warning:** no design replaces an assessment by a veterinarian or physiotherapist. This is a homemade project and has not been lab tested. Default values (clearances, tube Ø by weight, 40 kg limit) are estimates and live in `app/src/model/defaults.ts` for calibration.
+1. Pick the wheelchair your vet recommended: rear, front or 4-wheel.
+2. Enter your dog's measurements (you need a tape measure and a second person).
+3. Say which materials you have.
+4. Get your plans and follow the steps.
 
-## Run
+## What you can do
 
-```bash
-cd app
-npm install
-npm run dev      # http://localhost:5173
-npm test         # frame rules, CAD parts, link, zip package
-npm run build    # builds app/dist (static site)
-```
+- See the wheelchair in 3D, with dimensions and an exploded view.
+- Know what to buy and how long to cut each tube.
+- Download the parts to 3D print.
+- Use PVC pipe with store-bought fittings, with or without a 3D printer.
+- Choose how your dog is held: straps, leg rings or a fabric sling.
+- Check the fit and skin care.
+- Save, print as PDF or send someone a link to the project.
 
-## Deploy
+Free, no account, no sign-up. In Portuguese and English.
 
-Live at **https://augustobosa.github.io/rodante/**. GitHub Pages serves the `gh-pages` branch, which holds only the compiled `app/dist`.
+> **Warning:** no design replaces an assessment by a veterinarian or physiotherapist. This is a homemade project and has not been lab tested.
 
-- Automatic: `.github/workflows/pages.yml` tests, builds and updates `gh-pages` on every push to `master`.
-- Manual, if Actions is down: run `npm run build` in `app/` and push the contents of `app/dist` (plus a `.nojekyll`) to the `gh-pages` branch.
+## For developers
 
-## Structure
+How to run, structure and internals: [docs/TECNICO.md](docs/TECNICO.md) (in Portuguese).
 
-| Folder | Contents |
-|---|---|
-| `app/src/model/` | Frame rules in plain TS (`design.ts`), BOM and cuts (`bom.ts`), calibration knobs (`defaults.ts`) |
-| `app/src/cad/` | Parts in Replicad (`pecas.ts`), running in a Web Worker (`worker.ts`) |
-| `app/src/ui/` | Screens: home, wizard, technical sheet with 3D, my projects |
-| `app/src/store.ts` | localStorage, shareable link and validation of imported data |
-| `app/src/i18n.ts` | Portuguese/English: each string carries both versions, `tr('pt', 'en')` |
+## License
 
-## Licenses
-
-- Code in this repository: MIT (`LICENSE`).
-- `replicad`: MIT. `replicad-opencascadejs` (OpenCascade compiled to WASM): **LGPL-2.1**, used unmodified and loaded as a separate library.
-- Weight and height ranges by breed: approximations of AKC standards, used only as warnings.
+[MIT](LICENSE). The 3D modeling library (OpenCascade) has its own license, LGPL-2.1.
