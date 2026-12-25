@@ -222,7 +222,7 @@ function semPatas(clips: AnimationClip[], parado?: TipoCadeira): AnimationClip[]
   })
 }
 
-export type CaoCarregado = ReturnType<typeof useCao>
+type CaoCarregado = ReturnType<typeof useCao>
 
 /** Desenha o cão: origem no ombro, chão em z=0, cabeça para -X. */
 export function Cao3D({ cao, anim = 'Idle', parado }: { cao: CaoCarregado; anim?: 'Idle' | 'Walk' | 'Idle_2'; parado?: TipoCadeira }) {

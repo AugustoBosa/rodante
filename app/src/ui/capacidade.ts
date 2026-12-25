@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber'
 
 // Ajusta a nitidez do 3D ao que o aparelho aguenta: começa no máximo, mede cada quadro e desce um nível
 // quando a animação fica lenta por um tempo. Vale para todos os palcos até recarregar a página.
-export const NIVEIS = [2, 1.5, 1, 0.75] // pixels desenhados por pixel de tela, no máximo
+const NIVEIS = [2, 1.5, 1, 0.75] // pixels desenhados por pixel de tela, no máximo
 const LENTO_S = 0.04 // menos de 25 quadros por segundo (30, comum em economia de bateria, não conta)
 const PAUSA_S = 1 // acima disso a aba estava escondida ou o palco parado
 

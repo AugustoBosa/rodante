@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { alcance, comprimentoClip, computeDesign, pvcPeloPeso, raioExterno, recuo } from './design'
-import { bom, cintas, comprados, cortes, csv } from './bom'
+import { bom, cintas, cortes, csv } from './bom'
 import { comConexao, comTubo, conexaoDe, PVC_SOLDAVEL } from './conexoesPvc'
 import { validarProjeto } from '../store'
 import { AJUSTES_PADRAO, ANTITOMBO, FITA_L, GARUPA_FRACAO, MATERIAIS_PADRAO, PEITO_FRACAO, SEGMENTO_MIN_MM } from './defaults'
@@ -112,9 +112,8 @@ test('cintas: uma por par de clips, uma ligação por ponteira, fita somada na l
   expect(c.ligacoes).toBe(2) // 2 ponteiras → peitoral
   expect(c.selaMm).toBe(Math.round(240 * 1.6 + 2 * 30 + 160))
   expect(c.fitaM).toBeCloseTo(Math.ceil(((2 * c.selaMm + 2 * c.ligacaoMm) * 1.1) / 100) / 10)
-  const fita = comprados(srd, d).find((l) => l.un === 'm')!
+  const fita = bom(srd, d).slice(1).find((l) => l.un === 'm')!
   expect(fita.qtd).toBe(c.fitaM)
-  expect(comprados(srd, d).some((l) => /impresso|printed/.test(l.item))).toBe(false)
 })
 
 test('nenhuma peça se sobrepõe: entre duas bocas sobra tubo e os clips ficam no tubo livre', () => {
@@ -318,4 +317,20 @@ test('4 rodas: avisa quando a roda da frente toca na de trás', () => {
   expect(toca(quatro(290))).toBe(false)
   expect(toca(quatro(291))).toBe(true)
   expect(toca({ ...quatro(291), tipo: 'traseira' })).toBe(false) // só um par de rodas
+})
+
+test('anti-tombo: rodinha que encosta na roda principal vira erro', () => {
+  const p = projeto({ peso: 20, raca: 'srd', perna: 45, comp: 30, larg: 20, costas: 72 }, { rodaD: 400 })
+  const curto = { ...p, antitombo: true, ajustes: { ...p.ajustes, avancoEixoCm: 5 } }
+  expect(erros(curto).some((a) => a.texto.includes('anti-tombo encosta'))).toBe(true)
+  expect(erros({ ...curto, antitombo: false }).some((a) => a.texto.includes('anti-tombo'))).toBe(false)
+})
+
+test.each([32, 40])('PVC %i mm: o parafuso atravessa o tê da perna anti-tombo', (b) => {
+  for (const c of ['mista', 'comprada'] as const) {
+    const p = { ...pvc(labrador, c, b), antitombo: true }
+    const d = computeDesign(p)
+    const mm = Number(bom(p, d).find((x) => x.item === 'Parafuso de trava do tubo')!.especificacao.match(/× (\d+)/)![1])
+    expect(mm).toBeGreaterThanOrEqual(2 * raioExterno(d.juntas.find((j) => j.id === 'E-antite')!.spec) + 8)
+  }
 })

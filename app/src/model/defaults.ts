@@ -13,7 +13,7 @@ export const PVC_PESO_LIMITE_KG = 15 // até aqui o PVC ainda é permitido, com 
 export const DIFERENCA_PERNAS_MAX = 0.15 // 4 rodas: acima disso o quadro nivelado fica torto para o cão
 
 // Peso → Ø mínimo do tubo de alumínio
-export const TUBO_MIN_POR_PESO: [pesoAteKg: number, tuboMinD: number][] = [
+const TUBO_MIN_POR_PESO: [pesoAteKg: number, tuboMinD: number][] = [
   [8, 12.7], // 1/2"
   [18, 15.88], // 5/8"
   [28, 19.05], // 3/4"

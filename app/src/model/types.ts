@@ -66,7 +66,7 @@ export interface Projeto {
   fixacao?: Fixacao // ausente = duas cintas, como nos projetos antigos
 }
 
-export interface ParamsImpressao {
+interface ParamsImpressao {
   tuboD: number
   folga: number
   parede: number

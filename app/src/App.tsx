@@ -3,7 +3,7 @@ import { Inicio } from './ui/Inicio'
 import { Wizard } from './ui/Wizard'
 import { Projetos } from './ui/Projetos'
 import { Carregando } from './ui/Carregando'
-import { deLink, importar, obter } from './store'
+import { deLink, receber } from './store'
 import { SeletorIdioma } from './ui/SeletorIdioma'
 import { MenuAcesso } from './ui/MenuAcesso'
 import { acesso, ouvirAcesso } from './acesso'
@@ -64,9 +64,7 @@ export default function App() {
   useEffect(() => {
     if (rota !== 'p' || !id) return
     const p = deLink(id)
-    if (!p) return
-    if (!obter(p.id)) importar(p)
-    location.replace(`#/projeto/${obter(p.id) ? p.id : ''}`)
+    if (p) location.replace(`#/projeto/${receber(p)}`)
   }, [rota, id])
 
   let pagina

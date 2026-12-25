@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
 import { Accessibility } from 'lucide-react'
 import { OPCOES, acesso, definirAcesso, type Opcao } from '../acesso'
 import { tr } from '../i18n'
+import { Marcar } from './Campo'
+import { useMenu } from './useMenu'
 
 const TEXTO: Record<Opcao, [string, string]> = {
   cores: [tr('Modo daltônico', 'Color blind mode'), tr('Cores das peças que se diferenciam também pelo claro e escuro', 'Part colors that also differ in light and dark')],
@@ -11,40 +12,17 @@ const TEXTO: Record<Opcao, [string, string]> = {
 
 /** Acessibilidade ao lado do idioma, em todas as telas: vale no app inteiro e fica salva. */
 export function MenuAcesso() {
-  const [aberto, setAberto] = useState(false)
-  const raiz = useRef<HTMLDivElement>(null)
-  const botao = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (!aberto) return
-    const fora = (e: PointerEvent) => !raiz.current?.contains(e.target as Node) && setAberto(false)
-    addEventListener('pointerdown', fora)
-    return () => removeEventListener('pointerdown', fora)
-  }, [aberto])
+  const { aberto, setAberto, raiz, botao, onKeyDown } = useMenu()
   const nome = tr('Acessibilidade', 'Accessibility')
   return (
-    <div
-      className="idioma acesso"
-      ref={raiz}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape' && aberto) {
-          setAberto(false)
-          botao.current?.focus()
-        }
-      }}
-    >
+    <div className="idioma acesso" ref={raiz} onKeyDown={onKeyDown}>
       <button ref={botao} type="button" className="idioma-botao" aria-expanded={aberto} aria-label={nome} title={nome} onClick={() => setAberto(!aberto)}>
         <Accessibility className="ico" aria-hidden="true" />
       </button>
       {aberto && (
         <div className="idioma-lista" role="group" aria-label={nome}>
           {OPCOES.map((k) => (
-            <label key={k} className="marcar">
-              <input type="checkbox" checked={acesso[k]} onChange={(e) => definirAcesso(k, e.target.checked)} />
-              <span>
-                {TEXTO[k][0]}
-                <small>{TEXTO[k][1]}</small>
-              </span>
-            </label>
+            <Marcar key={k} titulo={TEXTO[k][0]} ajuda={TEXTO[k][1]} marcado={acesso[k]} onChange={(v) => definirAcesso(k, v)} />
           ))}
         </div>
       )}

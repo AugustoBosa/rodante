@@ -121,12 +121,11 @@ function Cena({ med, foco, raca }: { med: Medidas; foco: QualMedida; raca?: stri
   )
 }
 
-export default function PalcoMedida({ med, foco, raca, ativo = true }: { med: Medidas; foco: QualMedida; raca?: string; ativo?: boolean }) {
+export default function PalcoMedida({ med, foco, raca }: { med: Medidas; foco: QualMedida; raca?: string }) {
   return (
     <Canvas
       className="cena"
       orthographic
-      frameloop={ativo ? 'always' : 'never'}
       dpr={useNitidez()}
       camera={{ position: [0, -4000, 400], up: [0, 0, 1], zoom: 0.5, near: 1, far: 20000 }}
       aria-label={tr('Cão em 3D mostrando onde passar a fita métrica.', '3D dog showing where to place the tape measure.')}

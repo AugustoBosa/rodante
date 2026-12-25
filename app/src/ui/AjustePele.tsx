@@ -2,6 +2,7 @@ import { RotateCcw } from 'lucide-react'
 import { checklist } from '../model/fixacao'
 import type { Projeto } from '../model/types'
 import { tr } from '../i18n'
+import { Marcar } from './Campo'
 
 /** Conferência de postura, pele e desgaste. As marcas ficam salvas até a pessoa recomeçar a lista. */
 export function AjustePele({ p, feitos, onMudar }: { p: Projeto; feitos: string[]; onMudar: (feitos: string[]) => void }) {
@@ -18,10 +19,7 @@ export function AjustePele({ p, feitos, onMudar }: { p: Projeto; feitos: string[
               {g.titulo} <span className="mudo">{tr('{n} de {total}', '{n} of {total}', { n, total: g.itens.length })}</span>
             </legend>
             {g.itens.map((x) => (
-              <label key={x.id} className="marcar">
-                <input type="checkbox" checked={feitos.includes(id(x.id))} onChange={(e) => onMudar([...feitos.filter((f) => f !== id(x.id)), ...(e.target.checked ? [id(x.id)] : [])])} />
-                <span>{x.texto}</span>
-              </label>
+              <Marcar key={x.id} titulo={x.texto} marcado={feitos.includes(id(x.id))} onChange={(v) => onMudar([...feitos.filter((f) => f !== id(x.id)), ...(v ? [id(x.id)] : [])])} />
             ))}
             {n > 0 && (
               <button type="button" className="btn btn-pequeno nao-imprimir" onClick={() => onMudar(feitos.filter((f) => !f.startsWith(`${g.id}.`)))}>

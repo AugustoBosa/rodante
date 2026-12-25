@@ -85,6 +85,7 @@ const catalogo: Record<string, string> = {
   "Does not fit: {lista} is too short. Use a smaller wheel (now Ø {rodaD} mm) or check the leg height.": "Ne rentre pas : {lista} est trop court. Utilisez une roue plus petite (actuellement Ø {rodaD} mm) ou vérifiez la hauteur de la patte.",
   "leg": "patte",
   "rail": "longeron",
+  "The anti-tip wheel touches the main wheel. Use a smaller wheel (now Ø {rodaD} mm), move the axle further back or remove the anti-tip wheels.": "La roulette anti-bascule touche la roue principale. Utilise une roue plus petite (actuellement Ø {rodaD} mm), recule l’axe ou retire les roulettes.",
   "The front and rear wheels touch: the body length does not fit two Ø {rodaD} mm wheels in a row. Use wheels up to Ø {max} mm.": "Les roues avant et arrière se touchent : la longueur du tronc ne permet pas deux roues de Ø {rodaD} mm en ligne. Utilisez des roues de Ø {max} mm au maximum.",
   "Frame too low for the 45° brace: it is left out and the frame is less rigid. A smaller wheel (now Ø {rodaD} mm) brings the brace back.": "Cadre trop bas pour le renfort diagonal à 45° : il est omis et le cadre est moins rigide. Une roue plus petite (actuellement Ø {rodaD} mm) rétablit le renfort.",
   "Weight above {LIMITE_PESO_KG} kg: this home-made design is not suitable. Look for a professional manufacturer.": "Poids supérieur à {LIMITE_PESO_KG} kg : ce plan artisanal n'est pas adapté. Cherchez un fabricant professionnel.",

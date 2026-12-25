@@ -9,21 +9,33 @@ const CHAVE = 'rodante.projetos'
 const RASCUNHO = 'rodante.rascunho'
 const GUIA = 'rodante.guia.'
 
-// localStorage pode falhar (aba anônima, cota cheia): o app segue funcionando sem salvar.
+// localStorage pode falhar (aba anônima, cota cheia): o que não coube fica aqui até fechar a página.
+const memoria = new Map<string, string>()
 function ler<T>(k: string, padrao: T): T {
   try {
-    const s = localStorage.getItem(k)
+    const s = memoria.get(k) ?? localStorage.getItem(k)
     return s ? (JSON.parse(s) as T) : padrao
   } catch {
     return padrao
   }
 }
 function gravar(k: string, v: unknown): boolean {
+  const s = JSON.stringify(v)
   try {
-    localStorage.setItem(k, JSON.stringify(v))
+    localStorage.setItem(k, s)
+    memoria.delete(k)
     return true
   } catch {
+    memoria.set(k, s)
     return false
+  }
+}
+function apagar(k: string) {
+  memoria.delete(k)
+  try {
+    localStorage.removeItem(k)
+  } catch {
+    /* sem storage: nada a limpar */
   }
 }
 
@@ -37,11 +49,7 @@ export function salvar(p: Projeto): boolean {
 }
 
 export function excluir(id: string) {
-  try {
-    localStorage.removeItem(GUIA + id)
-  } catch {
-    /* sem storage: nada a limpar */
-  }
+  apagar(GUIA + id)
   gravar(CHAVE, listar().filter((p) => p.id !== id))
 }
 
@@ -52,16 +60,31 @@ export function duplicar(p: Projeto): Projeto {
   return copia
 }
 
-/** Importa sem sobrescrever: id repetido ganha id novo. Retorna quantos entraram. */
-export function importar(dados: unknown): number {
-  const lista = (Array.isArray(dados) ? dados : [dados]).map(validarProjeto).filter((p): p is Projeto => !!p)
-  const ids = new Set(listar().map((p) => p.id))
-  for (const p of lista) salvar(ids.has(p.id) ? { ...p, id: novoId() } : p)
-  return lista.length
+/** Acrescenta sem sobrescrever: id repetido ganha id novo. */
+function acrescentar(novos: Projeto[]): Projeto[] {
+  const atuais = listar()
+  const ids = new Set(atuais.map((p) => p.id))
+  const entram = novos.map((p) => {
+    const q = ids.has(p.id) ? { ...p, id: novoId() } : p
+    ids.add(q.id)
+    return q
+  })
+  gravar(CHAVE, [...entram, ...atuais])
+  return entram
+}
+
+/** Importa um projeto ou uma lista deles. Retorna quantos entraram. */
+export const importar = (dados: unknown): number =>
+  acrescentar((Array.isArray(dados) ? dados : [dados]).map(validarProjeto).filter((p): p is Projeto => !!p)).length
+
+/** Projeto que chegou por link: reabre o de conteúdo igual ou guarda uma cópia. Retorna o id a abrir. */
+export function receber(p: Projeto): string {
+  const conteudo = (x: Projeto) => JSON.stringify({ ...x, id: '', atualizadoEm: '' })
+  return (listar().find((x) => conteudo(x) === conteudo(p)) ?? acrescentar([p])[0]).id
 }
 
 /** Progresso da montagem: fica só neste navegador, fora do projeto e do link compartilhado. */
-export interface Progresso {
+interface Progresso {
   passo: string
   feitos: string[]
   ajuste: string[] // itens marcados na aba Ajuste e pele
@@ -75,13 +98,7 @@ export const gravarProgresso = (id: string, g: Progresso) => gravar(GUIA + id, g
 
 export const lerRascunho = () => ler<Partial<Projeto> | null>(RASCUNHO, null)
 export const gravarRascunho = (r: Partial<Projeto>) => gravar(RASCUNHO, r)
-export const limparRascunho = () => {
-  try {
-    localStorage.removeItem(RASCUNHO)
-  } catch {
-    /* sem storage: nada a limpar */
-  }
-}
+export const limparRascunho = () => apagar(RASCUNHO)
 
 export function paraLink(p: Projeto): string {
   const bytes = deflateSync(strToU8(JSON.stringify(p)), { level: 9 })

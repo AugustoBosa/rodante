@@ -1,6 +1,6 @@
 // Faixas aproximadas dos padrões de raça (peso e altura na cernelha).
 // Servem só para sugerir e alertar; a medida do usuário é sempre a fonte.
-export interface Raca {
+interface Raca {
   id: string
   nome: string
   en?: string // nome em inglês, quando difere
@@ -66,3 +66,8 @@ export const RACAS: Raca[] = [
 ]
 
 export const nomeRaca = (r: Raca) => tr(r.nome, r.en ?? r.nome)
+export const acharRaca = (id: string) => RACAS.find((r) => r.id === id)
+export const rotuloRaca = (id: string) => {
+  const r = acharRaca(id)
+  return r ? nomeRaca(r) : tr('raça não informada', 'breed not given')
+}

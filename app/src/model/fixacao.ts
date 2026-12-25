@@ -48,7 +48,7 @@ export function almofadas(p: Projeto, d: Design): Almofada[] {
   ]
 }
 
-export interface ItemAjuste {
+interface ItemAjuste {
   id: string
   texto: string
 }

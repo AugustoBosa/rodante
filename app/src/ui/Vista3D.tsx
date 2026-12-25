@@ -355,7 +355,6 @@ interface Props {
   destaque?: string | null
   andar?: boolean
   controles?: boolean
-  girar?: boolean
   ativo?: boolean
   folga?: number // margem do enquadramento (1 = justo, <1 sangra)
   inicial?: Vista
@@ -395,7 +394,7 @@ function Camera({ caixa, folga, inicial, ctl, onOlhar }: { caixa: Box3; folga: n
 }
 
 export const Vista3D = forwardRef<Vista3DHandle, Props>(function Vista3D(
-  { design: d, meshes, tuboD, eixoD = 8, tipo, cotas = false, explodir = 0, cao, raca, destaque, andar = false, controles = true, girar = false, ativo = true, folga = 1.15, inicial = 'iso', guia, fixacao = FIXACAO_PADRAO },
+  { design: d, meshes, tuboD, eixoD = 8, tipo, cotas = false, explodir = 0, cao, raca, destaque, andar = false, controles = true, ativo = true, folga = 1.15, inicial = 'iso', guia, fixacao = FIXACAO_PADRAO },
   ref,
 ) {
   const ctl = useRef<OrbitControlsImpl>(null)
@@ -431,7 +430,7 @@ export const Vista3D = forwardRef<Vista3DHandle, Props>(function Vista3D(
     }
     return b
   }, [d, c, cao, corpo, tuboD, explodir, guia])
-  const anima = ativo && !movimentoReduzido() && (andar || (!!cao && !guia?.soCintas) || girar)
+  const anima = ativo && !movimentoReduzido() && (andar || (!!cao && !guia?.soCintas))
 
   const yC = Math.abs(d.juntas.find((j) => j.spec.tipo === 'cotovelo' || j.spec.tipo === 'ponteira')?.pos[1] ?? 0)
   const yCota = -(c.larguraTotal / 2 + 40)
@@ -494,7 +493,7 @@ export const Vista3D = forwardRef<Vista3DHandle, Props>(function Vista3D(
           <Cota de={[c.comprimentoTrilho / 2, -c.larguraTotal / 2, 0]} ate={[c.comprimentoTrilho / 2, c.larguraTotal / 2, 0]} texto={`${tr('largura total', 'overall width')} ${c.larguraTotal} mm`} />
         </DepoisDoPrimeiroQuadro>
       )}
-      <OrbitControls ref={ctl} makeDefault enabled={controles} enableZoom={controles} autoRotate={girar && !movimentoReduzido()} autoRotateSpeed={0.6} target={centro} />
+      <OrbitControls ref={ctl} makeDefault enabled={controles} enableZoom={controles} target={centro} />
       <Camera caixa={caixa} folga={folga} inicial={inicial} ctl={ctl} onOlhar={(f) => (olharRef.current = f)} />
       <Acordar ativo={ativo} />
       {anima && <MedirQuadros />}
@@ -512,7 +511,7 @@ function Acordar({ ativo }: { ativo: boolean }) {
 }
 
 /** Miniatura de uma peça: enquadrada sozinha, girando devagar quando visível. */
-export function MiniPeca({ mesh, rotulo, cor, ativo = true }: { mesh: ShapeMesh; rotulo: string; cor?: string; ativo?: boolean }) {
+export function MiniPeca({ mesh, rotulo, cor, ativo }: { mesh: ShapeMesh; rotulo: string; cor?: string; ativo: boolean }) {
   const geo = useGeometria(mesh)
   const nitidez = useNitidez()
   return (

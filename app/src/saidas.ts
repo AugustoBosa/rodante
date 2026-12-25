@@ -3,7 +3,7 @@ import type { Design, PecaLista, Projeto } from './model/types'
 import { bom, conexoesLoja, cortes, csv } from './model/bom'
 import { checklist } from './model/fixacao'
 import { passos } from './model/passos'
-import { textoEstabilidade, TIPOS } from './model/design'
+import { nomeTipo, textoEstabilidade } from './model/design'
 import { dataHoraLocal, idioma, tr } from './i18n'
 
 export function baixar(nome: string, dados: Blob | string, tipo = 'text/plain;charset=utf-8') {
@@ -45,7 +45,7 @@ export const ARQ = {
 function leiaMe(p: Projeto, d: Design): string {
   const c = d.cotas
   const md = p.medidas
-  const tipo = TIPOS.find((t) => t.id === p.tipo)!.nome.toLowerCase()
+  const tipo = nomeTipo(p.tipo).toLowerCase()
   return [
     tr('RODANTE — cadeira de rodas ({tipo}) para {nome} ({pesoKg} kg)', 'RODANTE — dog wheelchair ({tipo}) for {nome} ({pesoKg} kg)', { tipo, nome: p.cao.nome, pesoKg: p.cao.pesoKg }),
     tr('Gerado em {data}', 'Generated on {data}', { data: dataHoraLocal(new Date()) }),

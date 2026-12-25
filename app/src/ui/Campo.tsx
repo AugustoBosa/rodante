@@ -10,13 +10,11 @@ interface Props {
   erro?: string | null
   passo?: number
   vazioSeZero?: boolean
-  id?: string
 }
 
 /** Campo numérico com unidade, ajuda e erro ligados por aria. Vazio vira 0. */
-export function Campo({ rotulo, valor, onChange, unidade, ajuda, erro, passo = 0.1, vazioSeZero, id }: Props) {
-  const auto = useId()
-  const cid = id ?? auto
+export function Campo({ rotulo, valor, onChange, unidade, ajuda, erro, passo = 0.1, vazioSeZero }: Props) {
+  const cid = useId()
   const desc = [ajuda && `${cid}-ajuda`, erro && `${cid}-erro`].filter(Boolean).join(' ') || undefined
   return (
     <div className="campo" data-erro={!!erro}>
@@ -40,5 +38,41 @@ export function Campo({ rotulo, valor, onChange, unidade, ajuda, erro, passo = 0
       {ajuda && <p className="ajuda" id={`${cid}-ajuda`}>{ajuda}</p>}
       {erro && <p className="erro" id={`${cid}-erro`}>{erro}</p>}
     </div>
+  )
+}
+
+interface Opcao<T> {
+  id: T
+  nome: string
+  bloqueada?: boolean
+}
+
+/** Lista de opções com rótulo e ajuda ligados por aria. */
+export function Selecao<T extends string | number>({ rotulo, valor, opcoes, onChange, ajuda }: { rotulo: string; valor: T; opcoes: Opcao<T>[]; onChange: (v: T) => void; ajuda?: string }) {
+  const id = useId()
+  return (
+    <div className="campo">
+      <label htmlFor={id}>{rotulo}</label>
+      <div className="entrada">
+        <select id={id} value={valor} onChange={(e) => onChange(opcoes[e.target.selectedIndex].id)} aria-describedby={ajuda && `${id}-ajuda`}>
+          {opcoes.map((o) => (
+            <option key={o.id} value={o.id} disabled={o.bloqueada}>{o.nome}</option>
+          ))}
+        </select>
+      </div>
+      {ajuda && <p className="ajuda" id={`${id}-ajuda`}>{ajuda}</p>}
+    </div>
+  )
+}
+
+export function Marcar({ titulo, ajuda, marcado, onChange }: { titulo: string; ajuda?: string; marcado: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="marcar">
+      <input type="checkbox" checked={marcado} onChange={(e) => onChange(e.target.checked)} />
+      <span>
+        {titulo}
+        {ajuda && <small>{ajuda}</small>}
+      </span>
+    </label>
   )
 }

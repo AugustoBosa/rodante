@@ -2,14 +2,14 @@
 // TS puro: a tela (Vista3D), a impressão e o LEIA-ME usam a mesma lista.
 import type { Design, Projeto, V3 } from './types'
 import { ANTITOMBO, FOLGAS_CUPOM } from './defaults'
-import { nomePeca } from './design'
+import { nomePeca, semLado } from './design'
 import { arruelasPorRoda, cintas, parafusosTrava, REFORCO_MM } from './bom'
 import { conexaoDe, medidaPvc } from './conexoesPvc'
 import { ALMOFADAS, fixacaoDe } from './fixacao'
 import { formatoNumero, tr } from '../i18n'
 
 /** Movimento de uma peça no passo, em mm a partir do lugar final. */
-export interface Movimento {
+interface Movimento {
   id: string
   de: V3
   ate: V3
@@ -353,7 +353,7 @@ export function usaNoPasso(ps: Passo[], i: number, d: Design): string[] {
   const soma = (k: string) => conta.set(k, (conta.get(k) ?? 0) + 1)
   const novas = estadoNoPasso(ps, i)
   const entra = (id: string) => (ps[i].id === 'cortes' ? true : !!novas.get(id)?.nova)
-  for (const t of d.tubos) if (entra(t.id)) soma(`${t.nome.replace(/ \([^)]*\)$/, '')}: ${t.comprimento} mm`)
+  for (const t of d.tubos) if (entra(t.id)) soma(`${semLado(t.nome)}: ${t.comprimento} mm`)
   if (ps[i].id !== 'cortes') for (const j of d.juntas) if (entra(j.id)) soma(nomePeca(j.spec))
   return [...[...conta].map(([k, n]) => `${n}× ${k}`), ...(ps[i].itens ?? [])]
 }

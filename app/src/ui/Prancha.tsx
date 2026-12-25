@@ -1,21 +1,23 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { Box, Dog, Download, Expand, Info, Link2, OctagonAlert, Printer, Ruler, SlidersHorizontal, TriangleAlert } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import type { ShapeMesh } from 'replicad'
+import { Box, Dog, Download, Expand, Link2, Printer, Ruler, SlidersHorizontal } from 'lucide-react'
 import { Carregando } from './Carregando'
-import { Campo } from './Campo'
+import { Alerta } from './Alerta'
+import { Campo, Marcar, Selecao } from './Campo'
 import { AjustePele } from './AjustePele'
 import { GuiaMontagem } from './GuiaMontagem'
 import { MiniPeca, Vista3D, type GuiaVista, type Vista, type Vista3DHandle } from './Vista3D'
 import { usePecas } from './usePecas'
 import { corPeca } from './coresPecas'
 import { cad } from '../cad/cliente'
-import { computeDesign, medidasDoTipo, pvcPeloPeso, specCupom, textoEstabilidade, TIPOS, validarCampo } from '../model/design'
+import { computeDesign, medidasDoTipo, nomeTipo, pvcPeloPeso, specCupom, textoEstabilidade, TIPOS, validarCampo } from '../model/design'
 import { bom, conexoesLoja, cortes, csv } from '../model/bom'
 import { BITOLAS_PVC, comBitola, comConexao, comTubo, conexaoDe, CONEXOES } from '../model/conexoesPvc'
 import { ALMOFADAS, APOIOS, fixacaoDe } from '../model/fixacao'
 import { estadoNoPasso, passos as montarPassos } from '../model/passos'
 import { FOLGAS_CUPOM, LIMITES, PVC_PESO_LIMITE_KG } from '../model/defaults'
-import type { Ajustes, Design, Fixacao, Materiais, Medidas, Projeto, TipoCadeira } from '../model/types'
-import { RACAS, nomeRaca } from '../data/racas'
+import type { Ajustes, Design, Fixacao, Materiais, Medidas, PecaLista, Projeto } from '../model/types'
+import { rotuloRaca } from '../data/racas'
 import { formatoNumero, tr } from '../i18n'
 import { gravarProgresso, lerProgresso, obter, paraLink, salvar } from '../store'
 import { ARQ, baixar, DICA_IMPRESSAO, linhasCortes, nomeStl, pacoteZip, slug } from '../saidas'
@@ -31,7 +33,6 @@ const ABAS: [Aba, string][] = [
 ]
 const VISTAS: Record<Vista, string> = { iso: '3D', tras: tr('Trás', 'Rear'), lado: tr('Lado', 'Side'), frente: tr('Frente', 'Front'), topo: tr('Topo', 'Top') }
 const NIVEL: Record<string, string> = { erro: tr('erro', 'error'), aviso: tr('aviso', 'warning'), info: 'info' }
-const ICONE_NIVEL = { erro: OctagonAlert, aviso: TriangleAlert, info: Info }
 
 type NomeCampo = keyof typeof LIMITES
 const CAMPOS_MEDIDAS: [keyof Medidas, string][] = [
@@ -112,6 +113,7 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
   const d = useMemo(() => (ruins.length ? ultimo.current : computeDesign(p)), [p, ruins.length])
   if (d) ultimo.current = d
   const erros = d?.alertas.filter((a) => a.nivel === 'erro') ?? []
+  const temErro = erros.length > 0 || ruins.length > 0 // com campo inválido, o desenho é o anterior e as medidas são as novas
   const { pecas, meshes, erro: erroCad, carga, prontas, feitas } = usePecas(d)
 
   // guia de montagem: o 3D principal acompanha o passo aberto
@@ -128,31 +130,41 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
 
   // salva automático
   useEffect(() => {
-    const t = setTimeout(() => setStatus(salvar(p) ? tr('Salvo neste navegador', 'Saved in this browser') : tr('Não foi possível salvar (armazenamento bloqueado)', 'Could not save (storage blocked)')), 400)
-    return () => clearTimeout(t)
+    setStatus(salvar(p) ? tr('Salvo neste navegador', 'Saved in this browser') : tr('Não foi possível salvar (armazenamento bloqueado)', 'Could not save (storage blocked)'))
   }, [p])
 
   const nomeArq = slug(p.cao.nome)
 
-  async function baixarTudo() {
-    if (!d) return
-    setStatus(tr('Montando o pacote…', 'Building the package…'))
-    const stls = Object.fromEntries(Object.entries(pecas).map(([k, v]) => [k, v.stl]))
-    if (d.pecas.length) stls.cupom = (await cad.peca(specCupom(p))).stl
-    const steps = Object.fromEntries(await Promise.all(d.pecas.map(async (pc) => [pc.chave, await cad.step(pc.spec)] as const)))
-    baixar(`rodante_${nomeArq}.zip`, await pacoteZip(p, d, stls, steps, await stepConjunto(d)))
-    setStatus(tr('Pacote baixado', 'Package downloaded'))
+  /** Gera no motor CAD e baixa; se falhar, o motivo aparece no lugar do andamento. */
+  async function gerar(arquivo: string, montar: () => Promise<Blob>, andamento = '', fim = '') {
+    setStatus(andamento)
+    try {
+      baixar(arquivo, await montar())
+      setStatus(fim)
+    } catch (e) {
+      setStatus(tr('Falha ao gerar {nome}: {e}', 'Failed to generate {nome}: {e}', { nome: arquivo, e: String(e) }))
+    }
   }
 
   const stepConjunto = (dd: Design) =>
     cad.conjunto({ tubos: dd.tubos, juntas: dd.juntas, rodas: dd.rodas }, { d: p.materiais.tuboD, parede: p.materiais.tuboParede })
 
-  async function baixarConjunto() {
-    if (!d) return
-    setStatus(tr('Montando o STEP do conjunto…', 'Building the assembly STEP…'))
-    baixar(`rodante_${nomeArq}_conjunto.step`, await stepConjunto(d))
-    setStatus(tr('STEP do conjunto baixado', 'Assembly STEP downloaded'))
-  }
+  const baixarTudo = () =>
+    d &&
+    gerar(
+      `rodante_${nomeArq}.zip`,
+      async () => {
+        const stls = Object.fromEntries(Object.entries(pecas).map(([k, v]) => [k, v.stl]))
+        if (d.pecas.length) stls.cupom = (await cad.peca(specCupom(p))).stl
+        const steps = Object.fromEntries(await Promise.all(d.pecas.map(async (pc) => [pc.chave, await cad.step(pc.spec)] as const)))
+        return pacoteZip(p, d, stls, steps, await stepConjunto(d))
+      },
+      tr('Montando o pacote…', 'Building the package…'),
+      tr('Pacote baixado', 'Package downloaded'),
+    )
+
+  const baixarConjunto = () =>
+    d && gerar(`rodante_${nomeArq}_conjunto.step`, () => stepConjunto(d), tr('Montando o STEP do conjunto…', 'Building the assembly STEP…'), tr('STEP do conjunto baixado', 'Assembly STEP downloaded'))
 
   async function copiarLink() {
     const url = `${location.origin}${location.pathname}#/p/${paraLink(p)}`
@@ -180,7 +192,7 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
     document.getElementById(`aba-${prox}`)?.focus()
   }
 
-  const raca = RACAS.find((r) => r.id === p.cao.raca)
+  const semPvc = pvcPeloPeso(p.cao.pesoKg) === 'bloqueado'
   const nAlertas = d?.alertas.filter((a) => a.nivel !== 'info').length ?? 0
 
   return (
@@ -189,12 +201,12 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
         <div>
           <h1>{p.cao.nome}</h1>
           <span className="ficha">
-            {TIPOS.find((t) => t.id === p.tipo)!.nome} · {raca ? nomeRaca(raca) : tr('raça não informada', 'breed not given')} · {p.cao.pesoKg} kg
+            {nomeTipo(p.tipo)} · {rotuloRaca(p.cao.raca)} · {p.cao.pesoKg} kg
           </span>
         </div>
         <div className="acoes">
           <span className="status" role="status" aria-live="polite">{status}</span>
-          <button className="btn btn-primario" onClick={baixarTudo} disabled={!prontas || erros.length > 0} title={erros.length ? tr('Corrija os erros antes de baixar', 'Fix the errors before downloading') : undefined}>
+          <button className="btn btn-primario" onClick={baixarTudo} disabled={!prontas || temErro} title={temErro ? tr('Corrija os erros antes de baixar', 'Fix the errors before downloading') : undefined}>
             <Download className="ico" aria-hidden="true" />
             {prontas ? tr('Baixar pacote (.zip)', 'Download package (.zip)') : tr('Gerando peças…', 'Generating parts…')}
           </button>
@@ -235,16 +247,7 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
           </fieldset>
           <fieldset>
             <legend>{tr('Cadeira', 'Cart')}</legend>
-            <div className="campo">
-              <label htmlFor="p-tipo">{tr('Tipo', 'Type')}</label>
-              <div className="entrada">
-                <select id="p-tipo" value={p.tipo} onChange={(e) => setP((x) => ({ ...x, tipo: e.target.value as TipoCadeira }))}>
-                  {TIPOS.map((t) => (
-                    <option key={t.id} value={t.id}>{t.nome}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
+            <Selecao rotulo={tr('Tipo', 'Type')} valor={p.tipo} opcoes={TIPOS} onChange={(tipo) => setP((x) => ({ ...x, tipo }))} />
           </fieldset>
           <fieldset>
             <legend>{tr('Medidas', 'Measurements')}</legend>
@@ -254,41 +257,20 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
           </fieldset>
           <fieldset>
             <legend>{tr('Materiais', 'Materials')}</legend>
-            <div className="campo">
-              <label htmlFor="p-tubo">{tr('Tubo', 'Tube')}</label>
-              <div className="entrada">
-                <select id="p-tubo" value={p.materiais.tubo} onChange={(e) => setMat(comTubo(p.materiais, e.target.value as Materiais['tubo']))}>
-                  <option value="aluminio">{tr('Alumínio', 'Aluminum')}</option>
-                  <option value="pvc" disabled={pvcPeloPeso(p.cao.pesoKg) === 'bloqueado'}>
-                    {pvcPeloPeso(p.cao.pesoKg) === 'bloqueado' ? tr('PVC (só até ~{PVC_PESO_LIMITE_KG} kg)', 'PVC (only up to ~{PVC_PESO_LIMITE_KG} kg)', { PVC_PESO_LIMITE_KG }) : 'PVC'}
-                  </option>
-                </select>
-              </div>
-            </div>
+            <Selecao
+              rotulo={tr('Tubo', 'Tube')}
+              valor={p.materiais.tubo}
+              opcoes={[
+                { id: 'aluminio', nome: tr('Alumínio', 'Aluminum') },
+                semPvc ? { id: 'pvc', nome: tr('PVC (só até ~{PVC_PESO_LIMITE_KG} kg)', 'PVC (only up to ~{PVC_PESO_LIMITE_KG} kg)', { PVC_PESO_LIMITE_KG }), bloqueada: true } : { id: 'pvc', nome: 'PVC' },
+              ]}
+              onChange={(tubo) => setMat(comTubo(p.materiais, tubo))}
+            />
             {p.materiais.tubo === 'pvc' && (
-              <div className="campo">
-                <label htmlFor="p-conexao">{tr('Conexões', 'Connectors')}</label>
-                <div className="entrada">
-                  <select id="p-conexao" value={conexao} onChange={(e) => setMat(comConexao(p.materiais, e.target.value as Materiais['conexao']))} aria-describedby="p-conexao-ajuda">
-                    {CONEXOES.map((c) => (
-                      <option key={c.id} value={c.id}>{c.nome}</option>
-                    ))}
-                  </select>
-                </div>
-                <p className="ajuda" id="p-conexao-ajuda">{CONEXOES.find((c) => c.id === conexao)!.desc}</p>
-              </div>
+              <Selecao rotulo={tr('Conexões', 'Connectors')} valor={conexao} opcoes={CONEXOES} onChange={(c) => setMat(comConexao(p.materiais, c))} ajuda={CONEXOES.find((c) => c.id === conexao)!.desc} />
             )}
             {conexao !== 'impressa' && (
-              <div className="campo">
-                <label htmlFor="p-bitola">{tr('Ø externo do tubo', 'Tube outer Ø')}</label>
-                <div className="entrada">
-                  <select id="p-bitola" value={p.materiais.tuboD} onChange={(e) => setMat(comBitola(p.materiais, Number(e.target.value)))}>
-                    {BITOLAS_PVC.map((b) => (
-                      <option key={b} value={b}>{b} mm</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+              <Selecao rotulo={tr('Ø externo do tubo', 'Tube outer Ø')} valor={p.materiais.tuboD} opcoes={BITOLAS_PVC.map((b) => ({ id: b, nome: `${b} mm` }))} onChange={(b) => setMat(comBitola(p.materiais, b))} />
             )}
             {CAMPOS_MATERIAIS.filter(([k, , av]) => (!av || modo === 'avancado') && !(conexao !== 'impressa' && (k === 'tuboD' || k === 'tuboParede'))).map(([k, r]) => (
               <Campo key={k} rotulo={r} unidade="mm" passo={k === 'tuboD' ? 0.01 : 0.5} valor={p.materiais[k]} onChange={(v) => setMat({ [k]: v })} erro={validarCampo(k, p.materiais[k])} />
@@ -300,13 +282,12 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
               <Campo key={k} rotulo={r} unidade={un} passo={0.5} valor={p.ajustes[k]} onChange={(v) => setAj({ [k]: v })} erro={validarCampo(k, p.ajustes[k])} ajuda={ajuda || undefined} />
             ))}
             {p.tipo === 'traseira' && (
-              <label className="marcar">
-                <input type="checkbox" checked={!!p.antitombo} onChange={(e) => setP((x) => ({ ...x, antitombo: e.target.checked }))} />
-                <span>
-                  {tr('Rodinhas anti-tombo na frente', 'Anti-tip wheels at the front')}
-                  <small>{tr('Para o cão que cai de frente ou ainda não firma. São removíveis.', 'For a dog that falls forward or is not steady yet. They are removable.')}</small>
-                </span>
-              </label>
+              <Marcar
+                titulo={tr('Rodinhas anti-tombo na frente', 'Anti-tip wheels at the front')}
+                ajuda={tr('Para o cão que cai de frente ou ainda não firma. São removíveis.', 'For a dog that falls forward or is not steady yet. They are removable.')}
+                marcado={!!p.antitombo}
+                onChange={(antitombo) => setP((x) => ({ ...x, antitombo }))}
+              />
             )}
             {d && <p className="estabilidade" role="status">{textoEstabilidade(d)}</p>}
           </fieldset>
@@ -314,47 +295,25 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
             <legend>{tr('Fixação e almofadas', 'Straps and padding')}</legend>
             <p className="ajuda">{tr('Quem indica é o veterinário. Aqui está o caso comum de cada uma.', 'The vet decides. Here is the common case for each one.')}</p>
             {p.tipo === 'traseira' && (
-              <div className="campo">
-                <label htmlFor="p-apoio">{tr('Apoio do quadril', 'Hip support')}</label>
-                <div className="entrada">
-                  <select id="p-apoio" value={fixacao.apoio} onChange={(e) => setFix({ apoio: e.target.value as Fixacao['apoio'] })} aria-describedby="p-apoio-ajuda">
-                    {APOIOS.map((x) => (
-                      <option key={x.id} value={x.id}>{x.nome}</option>
-                    ))}
-                  </select>
-                </div>
-                <p className="ajuda" id="p-apoio-ajuda">{APOIOS.find((x) => x.id === fixacao.apoio)!.desc}</p>
-              </div>
+              <Selecao rotulo={tr('Apoio do quadril', 'Hip support')} valor={fixacao.apoio} opcoes={APOIOS} onChange={(apoio) => setFix({ apoio })} ajuda={APOIOS.find((x) => x.id === fixacao.apoio)!.desc} />
             )}
             {p.tipo !== 'quatro' && (
-              <label className="marcar">
-                <input type="checkbox" checked={fixacao.barriga} onChange={(e) => setFix({ barriga: e.target.checked })} />
-                <span>
-                  {tr('Cinta de barriga', 'Belly strap')}
-                  <small>{tr('Para coluna que cede para baixo, cão acima do peso ou com problema de disco.', 'For a sagging spine, an overweight dog or disc problems.')}</small>
-                </span>
-              </label>
+              <Marcar
+                titulo={tr('Cinta de barriga', 'Belly strap')}
+                ajuda={tr('Para coluna que cede para baixo, cão acima do peso ou com problema de disco.', 'For a sagging spine, an overweight dog or disc problems.')}
+                marcado={fixacao.barriga}
+                onChange={(barriga) => setFix({ barriga })}
+              />
             )}
             {p.tipo !== 'dianteira' && (
-              <label className="marcar">
-                <input type="checkbox" checked={fixacao.estribos} onChange={(e) => setFix({ estribos: e.target.checked })} />
-                <span>
-                  {tr('Estribos nas patas de trás', 'Hind paw stirrups')}
-                  <small>{tr('Para pata que arrasta ou dobra para baixo. Sempre os dois.', 'For paws that drag or knuckle under. Always both.')}</small>
-                </span>
-              </label>
+              <Marcar
+                titulo={tr('Estribos nas patas de trás', 'Hind paw stirrups')}
+                ajuda={tr('Para pata que arrasta ou dobra para baixo. Sempre os dois.', 'For paws that drag or knuckle under. Always both.')}
+                marcado={fixacao.estribos}
+                onChange={(estribos) => setFix({ estribos })}
+              />
             )}
-            <div className="campo">
-              <label htmlFor="p-almofada">{tr('Almofada', 'Padding')}</label>
-              <div className="entrada">
-                <select id="p-almofada" value={fixacao.almofada} onChange={(e) => setFix({ almofada: e.target.value as Fixacao['almofada'] })} aria-describedby="p-almofada-ajuda">
-                  {ALMOFADAS.map((x) => (
-                    <option key={x.id} value={x.id}>{x.nome}</option>
-                  ))}
-                </select>
-              </div>
-              <p className="ajuda" id="p-almofada-ajuda">{ALMOFADAS.find((x) => x.id === fixacao.almofada)!.desc}</p>
-            </div>
+            <Selecao rotulo={tr('Almofada', 'Padding')} valor={fixacao.almofada} opcoes={ALMOFADAS} onChange={(almofada) => setFix({ almofada })} ajuda={ALMOFADAS.find((x) => x.id === fixacao.almofada)!.desc} />
           </fieldset>
           {modo === 'avancado' && (
             <fieldset>
@@ -428,25 +387,16 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
       </section>
 
       <section className="lateral" aria-label={tr('Detalhes do projeto', 'Project details')}>
-        {(erros.length > 0 || ruins.length > 0 || erroCad) && (
+        {(temErro || erroCad) && (
           <div style={{ padding: '16px 16px 0' }} role="alert">
             {ruins.length > 0 && (
-              <p className="alerta" data-nivel="erro">
-                <OctagonAlert className="ico" aria-hidden="true" />
-                <span>{tr('Há campo com valor inválido nos parâmetros. Mostrando o último projeto válido.', 'A parameter has an invalid value. Showing the last valid design.')}</span>
-              </p>
+              <Alerta nivel="erro">{tr('Há campo com valor inválido nos parâmetros. Mostrando o último projeto válido.', 'A parameter has an invalid value. Showing the last valid design.')}</Alerta>
             )}
             {erros.map((a) => (
-              <p key={a.texto} className="alerta" data-nivel="erro">
-                <OctagonAlert className="ico" aria-hidden="true" />
-                <span>{a.texto}</span>
-              </p>
+              <Alerta key={a.texto} nivel="erro">{a.texto}</Alerta>
             ))}
             {erroCad && (
-              <p className="alerta" data-nivel="erro">
-                <OctagonAlert className="ico" aria-hidden="true" />
-                <span>{erroCad}</span>
-              </p>
+              <Alerta nivel="erro">{erroCad}</Alerta>
             )}
           </div>
         )}
@@ -466,7 +416,7 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
                 {tr('PETG, 4 paredes, 40% de preenchimento. Imprima uma peça e teste o encaixe no tubo antes das outras.', 'PETG, 4 walls, 40% infill. Print one part and test the fit on the tube before the others.')}
               </p>}
               <p>
-                <button className="btn btn-pequeno nao-imprimir" disabled={!prontas || erros.length > 0} onClick={baixarConjunto}>
+                <button className="btn btn-pequeno nao-imprimir" disabled={!prontas || temErro} onClick={baixarConjunto}>
                   <Download className="ico" aria-hidden="true" />
                   {tr('Conjunto montado (.step)', 'Full assembly (.step)')}
                 </button>
@@ -480,7 +430,7 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
                       {i + 1} · {formatoNumero(f)} mm
                     </button>
                   ))}
-                  <button className="btn btn-pequeno" disabled={carga < 1} onClick={async () => baixar(ARQ.cupom, (await cad.peca(specCupom(p))).stl)}>
+                  <button className="btn btn-pequeno" disabled={carga < 1 || ruins.length > 0} onClick={() => gerar(ARQ.cupom, async () => (await cad.peca(specCupom(p))).stl)}>
                     <Download className="ico" aria-hidden="true" />
                     STL
                   </button>
@@ -490,27 +440,13 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
                 {d.pecas.map((pc) => {
                   const r = pecas[pc.chave]
                   return (
-                    <div
-                      key={pc.chave}
-                      className="peca"
-                      onPointerEnter={() => setDestaque(pc.chave)}
-                      onPointerLeave={() => setDestaque(null)}
-                      onFocus={() => setDestaque(pc.chave)}
-                      onBlur={() => setDestaque(null)}
-                    >
-                      <div className="mini">
-                        {r ? <MiniPeca mesh={r.mesh} cor={corPeca(pc.spec)} rotulo={`${tr('Prévia', 'Preview')}: ${pc.nome}`} ativo={destaque === pc.chave} /> : <span className="mudo" style={{ display: 'block', padding: 8 }}>{tr('desenhando…', 'drawing…')}</span>}
+                    <CartaoPeca key={pc.chave} pc={pc} mesh={r?.mesh} ativo={destaque === pc.chave} onDestaque={setDestaque}>
+                      <p className="mudo" style={{ fontSize: '0.9rem' }}>{DICA_IMPRESSAO[pc.spec.tipo]}</p>
+                      <div className="acoes">
+                        <button className="btn btn-pequeno nao-imprimir" disabled={!r} onClick={() => baixar(nomeStl(pc), r.stl)}>STL</button>
+                        <button className="btn btn-pequeno nao-imprimir" disabled={!r} onClick={() => gerar(nomeStl(pc).replace(/\.stl$/, '.step'), () => cad.step(pc.spec))}>STEP</button>
                       </div>
-                      <div>
-                        <div className="qtd">×{pc.qtd}</div>
-                        <h3><span className="amostra" style={{ background: corPeca(pc.spec) }} aria-hidden="true" />{pc.nome}</h3>
-                        <p className="mudo" style={{ fontSize: '0.9rem' }}>{DICA_IMPRESSAO[pc.spec.tipo]}</p>
-                        <div className="acoes">
-                          <button className="btn btn-pequeno nao-imprimir" disabled={!r} onClick={() => r && baixar(nomeStl(pc), r.stl)}>STL</button>
-                          <button className="btn btn-pequeno nao-imprimir" disabled={!r} onClick={async () => baixar(nomeStl(pc).replace(/\.stl$/, '.step'), await cad.step(pc.spec))}>STEP</button>
-                        </div>
-                      </div>
-                    </div>
+                    </CartaoPeca>
                   )
                 })}
               </div>
@@ -520,13 +456,7 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
                   <p className="mudo">{tr('Loja de material de construção: PVC marrom soldável, de água fria. A linha branca de esgoto tem outras medidas.', 'Metric solvent-weld pressure PVC. Drain fittings and inch-size fittings have other dimensions.')}</p>
                   <div className="pecas">
                     {conexoesLoja(d).map((pc) => (
-                      <div key={pc.chave} className="peca" tabIndex={0} onPointerEnter={() => setDestaque(pc.chave)} onPointerLeave={() => setDestaque(null)} onFocus={() => setDestaque(pc.chave)} onBlur={() => setDestaque(null)}>
-                        <div className="mini">{pecas[pc.chave] && <MiniPeca mesh={pecas[pc.chave].mesh} cor={corPeca(pc.spec)} rotulo={`${tr('Prévia', 'Preview')}: ${pc.nome}`} ativo={destaque === pc.chave} />}</div>
-                        <div>
-                          <div className="qtd">×{pc.qtd}</div>
-                          <h3><span className="amostra" style={{ background: corPeca(pc.spec) }} aria-hidden="true" />{pc.nome}</h3>
-                        </div>
-                      </div>
+                      <CartaoPeca key={pc.chave} pc={pc} mesh={pecas[pc.chave]?.mesh} ativo={destaque === pc.chave} onDestaque={setDestaque} tabIndex={0} />
                     ))}
                   </div>
                 </>
@@ -556,7 +486,7 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
                 </tbody>
               </table>
               <p style={{ marginTop: 12 }}>
-                <button className="btn btn-pequeno nao-imprimir" onClick={() => baixar(`${tr('materiais', 'materials')}_${nomeArq}.csv`, csv(bom(p, d) as never), 'text/csv;charset=utf-8')}>
+                <button className="btn btn-pequeno nao-imprimir" disabled={ruins.length > 0} onClick={() => baixar(`${tr('materiais', 'materials')}_${nomeArq}.csv`, csv(bom(p, d) as never), 'text/csv;charset=utf-8')}>
                   <Download className="ico" aria-hidden="true" />
                   {tr('Baixar CSV', 'Download CSV')}
                 </button>
@@ -585,7 +515,7 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
                 </tbody>
               </table>
               <p style={{ marginTop: 12 }}>
-                <button className="btn btn-pequeno nao-imprimir" onClick={() => baixar(`${tr('cortes', 'cuts')}_${nomeArq}.csv`, csv(linhasCortes(d)), 'text/csv;charset=utf-8')}>
+                <button className="btn btn-pequeno nao-imprimir" disabled={ruins.length > 0} onClick={() => baixar(`${tr('cortes', 'cuts')}_${nomeArq}.csv`, csv(linhasCortes(d)), 'text/csv;charset=utf-8')}>
                   <Download className="ico" aria-hidden="true" />
                   {tr('Baixar CSV', 'Download CSV')}
                 </button>
@@ -611,22 +541,34 @@ function PranchaProjeto({ p, setP }: { p: Projeto; setP: (f: (x: Projeto) => Pro
 
             <div className="aba" role="tabpanel" id="painel-alertas" aria-labelledby="aba-alertas" hidden={aba !== 'alertas'}>
               <h2>{tr('Alertas de segurança', 'Safety alerts')}</h2>
-              {d.alertas.map((a) => {
-                const Ico = ICONE_NIVEL[a.nivel]
-                return (
-                  <p key={a.texto} className="alerta" data-nivel={a.nivel}>
-                    <Ico className="ico" aria-hidden="true" />
-                    <span>
-                      <strong>{NIVEL[a.nivel]}</strong>
-                      {a.texto}
-                    </span>
-                  </p>
-                )
-              })}
+              {d.alertas.map((a) => (
+                <Alerta key={a.texto} nivel={a.nivel}>
+                  <strong>{NIVEL[a.nivel]}</strong>
+                  {a.texto}
+                </Alerta>
+              ))}
             </div>
           </>
         )}
       </section>
+    </div>
+  )
+}
+
+/** Cartão de uma peça, impressa ou comprada: com o mouse ou o foco nele, ela fica azul no 3D. */
+function CartaoPeca({ pc, mesh, ativo, onDestaque, tabIndex, children }: { pc: PecaLista; mesh?: ShapeMesh; ativo: boolean; onDestaque: (chave: string | null) => void; tabIndex?: number; children?: ReactNode }) {
+  const liga = () => onDestaque(pc.chave)
+  const desliga = () => onDestaque(null)
+  return (
+    <div className="peca" tabIndex={tabIndex} onPointerEnter={liga} onPointerLeave={desliga} onFocus={liga} onBlur={desliga}>
+      <div className="mini">
+        {mesh ? <MiniPeca mesh={mesh} cor={corPeca(pc.spec)} rotulo={`${tr('Prévia', 'Preview')}: ${pc.nome}`} ativo={ativo} /> : <span className="mudo" style={{ display: 'block', padding: 8 }}>{tr('desenhando…', 'drawing…')}</span>}
+      </div>
+      <div>
+        <div className="qtd">×{pc.qtd}</div>
+        <h3><span className="amostra" style={{ background: corPeca(pc.spec) }} aria-hidden="true" />{pc.nome}</h3>
+        {children}
+      </div>
     </div>
   )
 }

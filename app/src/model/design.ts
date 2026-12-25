@@ -21,17 +21,20 @@ import {
 } from './defaults'
 import { fixacaoDe } from './fixacao'
 import { conexaoDe, medidaPvc, specsPvc } from './conexoesPvc'
-import { RACAS, nomeRaca } from '../data/racas'
+import { acharRaca, nomeRaca } from '../data/racas'
 import { formatoNumero, tr } from '../i18n'
 
 const ARRUELA_MM = 2 // espessura reservada para cada arruela do eixo
 const BATENTE = 2 // mm de material entre o fim do tubo e o miolo da conexão
 
+/** Nome do tubo sem o lado: (esq)/(dir)/(left)/(right). */
+export const semLado = (nome: string) => nome.replace(/ \([^)]*\)$/, '')
+
 export const raioInterno = (s: { tuboD: number; folga: number }) => (s.tuboD + s.folga) / 2
 export const raioExterno = (s: { tuboD: number; folga: number; parede: number }) => raioInterno(s) + s.parede
 
 /** Menor ângulo entre os encaixes de uma conexão de tubo. */
-export function anguloMinimo(s: SpecPeca): number {
+function anguloMinimo(s: SpecPeca): number {
   if (s.tipo === 'cotovelo') return clamp(s.angulo, 30, 180)
   if (s.tipo === 'te') return Math.min(clamp(s.angulo, 30, 150), 180 - clamp(s.angulo, 30, 150))
   return 180
@@ -62,7 +65,7 @@ export function alcance(s: SpecPeca): number {
 /** Comprimento do clip ao longo do tubo: fita + 1 mm de folga + 4 mm de cada lado. */
 export const comprimentoClip = (s: { fitaL: number }) => s.fitaL + 9
 
-export const NOMES_PECA: Record<SpecPeca['tipo'], string> = {
+const NOMES_PECA: Record<SpecPeca['tipo'], string> = {
   cotovelo: tr('Cotovelo', 'Elbow'),
   te: tr('Tê', 'Tee'),
   suporteEixo: tr('Suporte do eixo', 'Axle mount'),
@@ -114,6 +117,7 @@ export const TIPOS: { id: TipoCadeira; nome: string; desc: string }[] = [
 ]
 
 /** Letra de cada tipo, como as vistas A/B/C de um manual. */
+export const nomeTipo = (tipo: TipoCadeira) => TIPOS.find((t) => t.id === tipo)!.nome
 export const LETRA_TIPO: Record<TipoCadeira, string> = { traseira: 'A', dianteira: 'B', quatro: 'C' }
 
 const PATAS: Record<TipoCadeira, string> = {
@@ -332,7 +336,7 @@ export function computeDesign(p: Projeto): Design {
         tr(
           'Não cabe: {lista} fica curto demais. Use roda menor (hoje Ø {rodaD} mm) ou confira a altura da perna.',
           'Does not fit: {lista} is too short. Use a smaller wheel (now Ø {rodaD} mm) or check the leg height.', { lista: lista || tr('perna', 'leg'), rodaD: m.rodaD },
-        ))([...new Set([...curtos.map((t) => t.replace(/ \([^)]*\)$/, '').toLowerCase()), ...(semLugarClip ? [tr('trilho', 'rail')] : [])])].join(', ')),
+        ))([...new Set([...curtos.map((t) => semLado(t).toLowerCase()), ...(semLugarClip ? [tr('trilho', 'rail')] : [])])].join(', ')),
     })
   else if (!temDiagonal)
     alertas.push({
@@ -350,6 +354,17 @@ export function computeDesign(p: Projeto): Design {
         'The front and rear wheels touch: the body length does not fit two Ø {rodaD} mm wheels in a row. Use wheels up to Ø {max} mm.', { rodaD: m.rodaD, max: Math.floor(L - VAO_RODAS_MM) },
       ),
     })
+  if (anti) {
+    const [r, a] = [principal.roda('', xEixo, 1), anti.roda('', xAnti, 1)]
+    if (Math.hypot(r.pos[0] - a.pos[0], r.pos[2] - a.pos[2]) < (r.d + a.d) / 2 + VAO_RODAS_MM)
+      alertas.push({
+        nivel: 'erro',
+        texto: tr(
+          'A rodinha anti-tombo encosta na roda principal. Use roda menor (hoje Ø {rodaD} mm), traga o eixo mais para trás ou tire as rodinhas.',
+          'The anti-tip wheel touches the main wheel. Use a smaller wheel (now Ø {rodaD} mm), move the axle further back or remove the anti-tip wheels.', { rodaD: m.rodaD },
+        ),
+      })
+  }
   if (fix.barriga && !cabeBarriga)
     alertas.push({ nivel: 'aviso', texto: tr('A cinta de barriga não cabe neste trilho: ele é curto demais entre as peças. O projeto saiu sem ela.', 'The belly strap does not fit on this rail: it is too short between the parts. The design leaves it out.') })
   // Tombamento lateral: vira quando o centro de gravidade passa da linha de apoio das rodas.
@@ -391,7 +406,7 @@ export function computeDesign(p: Projeto): Design {
     alertas.push({ nivel: 'aviso', texto: tr('Cadeira dianteira só funciona se as patas traseiras sustentam o corpo. Confirme com o veterinário.', 'A front cart only works if the hind legs bear the body. Confirm with the vet.') })
   if (p.tipo === 'quatro')
     alertas.push({ nivel: 'aviso', texto: tr('Cadeira de 4 rodas pesa mais e cansa mais. Use só se o veterinário indicar fraqueza nas quatro patas.', 'A 4-wheel cart is heavier and more tiring. Use it only if the vet finds weakness in all four legs.') })
-  const raca = RACAS.find((r) => r.id === cao.raca)
+  const raca = acharRaca(cao.raca)
   if (raca?.pesoKg && (cao.pesoKg < raca.pesoKg[0] * 0.7 || cao.pesoKg > raca.pesoKg[1] * 1.3))
     alertas.push({ nivel: 'aviso', texto: tr('Peso fora do comum para {nomeRaca} ({pesoKg0}–{pesoKg1} kg). Confira.', 'Unusual weight for {nomeRaca} ({pesoKg0}–{pesoKg1} kg). Please check.', { nomeRaca: nomeRaca(raca), pesoKg0: raca.pesoKg[0], pesoKg1: raca.pesoKg[1] }) })
   if (raca?.alturaCm && (md.alturaCostasCm < raca.alturaCm[0] * 0.75 || md.alturaCostasCm > raca.alturaCm[1] * 1.25))

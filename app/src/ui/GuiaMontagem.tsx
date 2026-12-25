@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
-import { ArrowLeft, ArrowRight, Check, RotateCcw, TriangleAlert, Wrench } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, RotateCcw, Wrench } from 'lucide-react'
 import { estadoNoPasso, usaNoPasso, type Passo } from '../model/passos'
 import type { Design, Projeto } from '../model/types'
+import { Alerta } from './Alerta'
 import { tr } from '../i18n'
 import { Miniatura } from './Miniatura'
 
@@ -50,10 +51,7 @@ export function GuiaMontagem({ p, d, passos, i, feitos, onPasso, onFeito, onRepe
         <h2 ref={titulo} tabIndex={-1}>{passo.titulo}</h2>
         <p>{passo.texto}</p>
         {passo.alerta && (
-          <p className="alerta" data-nivel="aviso">
-            <TriangleAlert className="ico" aria-hidden="true" />
-            <span>{passo.alerta}</span>
-          </p>
+          <Alerta nivel="aviso">{passo.alerta}</Alerta>
         )}
         {usa.length > 0 && (
           <>

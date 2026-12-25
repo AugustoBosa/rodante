@@ -1,14 +1,13 @@
 import { useRef, useState } from 'react'
 import { Copy, Download, Plus, Trash2, Upload } from 'lucide-react'
 import { duplicar, excluir, importar, listar } from '../store'
-import { RACAS, nomeRaca } from '../data/racas'
+import { rotuloRaca } from '../data/racas'
 import { baixar, slug } from '../saidas'
 import { ir } from '../rota'
 import { Miniatura } from './Miniatura'
-import { LETRA_TIPO, TIPOS } from '../model/design'
+import { LETRA_TIPO, nomeTipo } from '../model/design'
 import { dataLocal, tr } from '../i18n'
 import type { Projeto } from '../model/types'
-
 
 /** Pernas medidas, conforme o tipo: a traseira, a dianteira ou as duas. */
 function pernas(p: Projeto): string {
@@ -85,51 +84,48 @@ export function Projetos() {
         </div>
       ) : (
         <ul className="lista-projetos">
-          {lista.map((p) => {
-            const raca = RACAS.find((r) => r.id === p.cao.raca)
-            return (
-              <li key={p.id} className="cartao-projeto entra">
-                <span className="tipo-letra" aria-hidden="true">{LETRA_TIPO[p.tipo]}</span>
-                <div className="capa-mini">
-                  <Miniatura p={p} />
-                </div>
-                <div className="corpo">
-                  <h2>
-                    <a href={`#/projeto/${p.id}`}>{p.cao.nome}</a>
-                  </h2>
-                  <p className="ficha">
-                    {TIPOS.find((t) => t.id === p.tipo)!.nome} · {raca ? nomeRaca(raca) : tr('raça não informada', 'breed not given')} · {p.cao.pesoKg} kg
-                    <br />
-                    {pernas(p)} · {tr('tronco', 'body')} {p.medidas.comprimentoCm} · {tr('largura', 'width')} {p.medidas.larguraCm} cm
-                    <br />
-                    {tr('alterado', 'changed')} {p.atualizadoEm ? dataLocal(p.atualizadoEm) : '—'}
-                  </p>
-                </div>
-                <div className="acoes">
-                  <button className="btn btn-pequeno" onClick={() => ir(`projeto/${duplicar(p).id}`)}>
-                    <Copy className="ico" aria-hidden="true" />
-                    {tr('Duplicar', 'Duplicate')}
-                  </button>
-                  <button className="btn btn-pequeno" onClick={() => baixar(`rodante_${slug(p.cao.nome)}.json`, JSON.stringify(p, null, 2), 'application/json')}>
-                    <Download className="ico" aria-hidden="true" />
-                    {tr('Exportar', 'Export')}
-                  </button>
-                  <button
-                    className="btn btn-pequeno btn-perigo"
-                    aria-label={tr('Excluir o projeto de {nome}', 'Delete the project for {nome}', { nome: p.cao.nome })}
-                    onClick={() => {
-                      if (confirm(tr('Excluir o projeto de {nome}? Não dá para desfazer.', 'Delete the project for {nome}? This cannot be undone.', { nome: p.cao.nome }))) {
-                        excluir(p.id)
-                        atualizar()
-                      }
-                    }}
-                  >
-                    <Trash2 className="ico" aria-hidden="true" />
-                  </button>
-                </div>
-              </li>
-            )
-          })}
+          {lista.map((p) => (
+            <li key={p.id} className="cartao-projeto entra">
+              <span className="tipo-letra" aria-hidden="true">{LETRA_TIPO[p.tipo]}</span>
+              <div className="capa-mini">
+                <Miniatura p={p} />
+              </div>
+              <div className="corpo">
+                <h2>
+                  <a href={`#/projeto/${p.id}`}>{p.cao.nome}</a>
+                </h2>
+                <p className="ficha">
+                  {nomeTipo(p.tipo)} · {rotuloRaca(p.cao.raca)} · {p.cao.pesoKg} kg
+                  <br />
+                  {pernas(p)} · {tr('tronco', 'body')} {p.medidas.comprimentoCm} · {tr('largura', 'width')} {p.medidas.larguraCm} cm
+                  <br />
+                  {tr('alterado', 'changed')} {p.atualizadoEm ? dataLocal(p.atualizadoEm) : '—'}
+                </p>
+              </div>
+              <div className="acoes">
+                <button className="btn btn-pequeno" onClick={() => ir(`projeto/${duplicar(p).id}`)}>
+                  <Copy className="ico" aria-hidden="true" />
+                  {tr('Duplicar', 'Duplicate')}
+                </button>
+                <button className="btn btn-pequeno" onClick={() => baixar(`rodante_${slug(p.cao.nome)}.json`, JSON.stringify(p, null, 2), 'application/json')}>
+                  <Download className="ico" aria-hidden="true" />
+                  {tr('Exportar', 'Export')}
+                </button>
+                <button
+                  className="btn btn-pequeno btn-perigo"
+                  aria-label={tr('Excluir o projeto de {nome}', 'Delete the project for {nome}', { nome: p.cao.nome })}
+                  onClick={() => {
+                    if (confirm(tr('Excluir o projeto de {nome}? Não dá para desfazer.', 'Delete the project for {nome}? This cannot be undone.', { nome: p.cao.nome }))) {
+                      excluir(p.id)
+                      atualizar()
+                    }
+                  }}
+                >
+                  <Trash2 className="ico" aria-hidden="true" />
+                </button>
+              </div>
+            </li>
+          ))}
         </ul>
       )}
     </div>

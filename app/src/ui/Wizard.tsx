@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, OctagonAlert, Stethoscope, TriangleAlert, Users } from 'lucide-react'
-import { Campo } from './Campo'
+import { ArrowLeft, ArrowRight, Stethoscope, TriangleAlert, Users } from 'lucide-react'
+import { Alerta } from './Alerta'
+import { Campo, Selecao } from './Campo'
 import { Ilustracao, type QualMedida } from './Ilustracao'
-import { RACAS, nomeRaca } from '../data/racas'
+import { acharRaca, nomeRaca, RACAS, rotuloRaca } from '../data/racas'
 import { formatoNumero, tr } from '../i18n'
 import { AJUSTES_PADRAO, LIMITE_PESO_KG, MATERIAIS_PADRAO, MEDIDAS_VAZIAS, PVC_PESO_LIMITE_KG, PVC_PESO_MAX_KG, tuboMinimo } from '../model/defaults'
-import { LETRA_TIPO, medidasDoTipo, pvcPeloPeso, TIPOS, validarCampo } from '../model/design'
+import { LETRA_TIPO, medidasDoTipo, nomeTipo, pvcPeloPeso, TIPOS, validarCampo } from '../model/design'
 import { BITOLAS_PVC, comBitola, comConexao, comTubo, conexaoDe, CONEXOES } from '../model/conexoesPvc'
 import type { Cao, Materiais, Medidas, Projeto, TipoCadeira } from '../model/types'
 import { gravarRascunho, lerRascunho, limparRascunho, novoId, salvar } from '../store'
@@ -94,7 +95,7 @@ export function Wizard() {
   const erros = errosDoPasso(r, r.passo)
   const conexao = conexaoDe(r.materiais)
   const err = (k: string) => (mostrarErros ? erros[k] : null)
-  const raca = RACAS.find((x) => x.id === r.cao.raca)
+  const raca = acharRaca(r.cao.raca)
   const medidasTipo = MEDIDAS.filter((m) => medidasDoTipo(r.tipo).includes(m.k))
   const [focoEscolhido, setFoco] = useState<QualMedida>(medidasTipo[0].ilus)
   const foco = medidasTipo.some((m) => m.ilus === focoEscolhido) ? focoEscolhido : medidasTipo[0].ilus
@@ -220,19 +221,12 @@ export function Wizard() {
                     </div>
                     {err('nome') && <p className="erro" id="nome-erro">{err('nome')}</p>}
                   </div>
-                  <div className="campo">
-                    <label htmlFor="raca">{tr('Raça', 'Breed')}</label>
-                    <div className="entrada">
-                      <select id="raca" value={r.cao.raca} onChange={(e) => set('cao', { raca: e.target.value })}>
-                        <option value="">{tr('Não sei / outra', 'Not sure / other')}</option>
-                        {RACAS.map((x) => (
-                          <option key={x.id} value={x.id}>
-                            {nomeRaca(x)}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+                  <Selecao
+                    rotulo={tr('Raça', 'Breed')}
+                    valor={r.cao.raca}
+                    opcoes={[{ id: '', nome: tr('Não sei / outra', 'Not sure / other') }, ...RACAS.map((x) => ({ id: x.id, nome: nomeRaca(x) }))]}
+                    onChange={(raca) => set('cao', { raca })}
+                  />
                   <Campo
                     rotulo={tr('Peso', 'Weight')}
                     unidade="kg"
@@ -247,15 +241,12 @@ export function Wizard() {
                   />
                 </div>
                 {r.cao.pesoKg > LIMITE_PESO_KG && (
-                  <p className="alerta" data-nivel="erro" role="alert" style={{ marginTop: 18 }}>
-                    <OctagonAlert className="ico" aria-hidden="true" />
-                    <span>
-                      {tr(
-                        'Acima de {LIMITE_PESO_KG} kg o projeto caseiro não é indicado. Você pode continuar para estudar, mas procure um fabricante profissional.',
-                        'Above {LIMITE_PESO_KG} kg a home-made cart is not recommended. You can continue to study it, but look for a professional manufacturer.', { LIMITE_PESO_KG },
-                      )}
-                    </span>
-                  </p>
+                  <Alerta nivel="erro" role="alert" style={{ marginTop: 18 }}>
+                    {tr(
+                      'Acima de {LIMITE_PESO_KG} kg o projeto caseiro não é indicado. Você pode continuar para estudar, mas procure um fabricante profissional.',
+                      'Above {LIMITE_PESO_KG} kg a home-made cart is not recommended. You can continue to study it, but look for a professional manufacturer.', { LIMITE_PESO_KG },
+                    )}
+                  </Alerta>
                 )}
               </>
             )}
@@ -370,11 +361,11 @@ export function Wizard() {
                 <dl className="resumo">
                   <dt>{tr('Cão', 'Dog')}</dt>
                   <dd>
-                    {r.cao.nome} · {raca ? nomeRaca(raca) : tr('raça não informada', 'breed not given')} · {r.cao.pesoKg} kg
+                    {r.cao.nome} · {rotuloRaca(r.cao.raca)} · {r.cao.pesoKg} kg
                   </dd>
                   <dt>{tr('Tipo', 'Type')}</dt>
                   <dd>
-                    {LETRA_TIPO[r.tipo]} · {TIPOS.find((t) => t.id === r.tipo)!.nome}
+                    {LETRA_TIPO[r.tipo]} · {nomeTipo(r.tipo)}
                   </dd>
                   {medidasTipo.map((m) => (
                     <Fragmento key={m.k} dt={m.rotulo} dd={`${r.medidas[m.k]} cm`} />

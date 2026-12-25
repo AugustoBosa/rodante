@@ -1,10 +1,10 @@
 import type { Design, Projeto } from './types'
-import { raioExterno } from './design'
+import { raioExterno, semLado } from './design'
 import { conexaoDe, medidaPvc } from './conexoesPvc'
 import { ALMOFADAS, almofadas, fixacaoDe } from './fixacao'
 import { formatoNumero, separadorCsv, tr } from '../i18n'
 
-export interface LinhaBom {
+interface LinhaBom {
   item: string
   especificacao: string
   qtd: number
@@ -20,7 +20,6 @@ export function bom(p: Projeto, d: Design): LinhaBom[] {
   const encaixes = parafusosTrava(p, d)
   const loja = medidaPvc(m)
   const semImpressora = conexaoDe(m) === 'comprada'
-  const ro = raioExterno({ tuboD: m.tuboD, folga: p.ajustes.folgaImpressao, parede: p.ajustes.paredeConexao })
   const anti = d.rodas.filter((r) => r.id.includes('anti'))
   const nRodas = d.rodas.length
   const rodas = nRodas - anti.length
@@ -100,11 +99,14 @@ export function bom(p: Projeto, d: Design): LinhaBom[] {
     { item: tr('Porca autotravante do eixo', 'Axle lock nut'), especificacao: `M${m.eixoD} (nylon)`, qtd: nRodas, un, obs: tr('Nunca porca comum', 'Never a plain nut') },
     { item: tr('Arruela do eixo', 'Axle washer'), especificacao: `M${m.eixoD}`, qtd: arruelasPorRoda(p) * nRodas, un, obs: '' },
   ]
-  if (m.parafusoD > 0 && encaixes > 0)
+  if (m.parafusoD > 0 && encaixes > 0) {
+    // atravessa a conexão mais grossa que leva parafuso: as impressas e o tê da perna anti-tombo
+    const ro = Math.max(...d.juntas.filter((j) => j.id.endsWith('-antite') || (!j.spec.compra && encaixesPorPeca(j.spec.tipo))).map((j) => raioExterno(j.spec)))
     linhas.push(
       { item: tr('Parafuso de trava do tubo', 'Tube locking bolt'), especificacao: `M${m.parafusoD} × ${Math.ceil(2 * ro + 8)} mm`, qtd: encaixes, un, obs: tr('Um por encaixe', 'One per socket') },
       { item: tr('Porca autotravante', 'Lock nut'), especificacao: `M${m.parafusoD}`, qtd: encaixes, un, obs: '' },
     )
+  }
   const c = cintas(p, d)
   const f = fixacaoDe(p)
   linhas.push(
@@ -197,11 +199,6 @@ export function cintas(p: Projeto, d: Design) {
   }
 }
 
-/** Itens comprados (sem tubo e sem conexões): para contar à parte. */
-export function comprados(p: Projeto, d: Design): LinhaBom[] {
-  return bom(p, d).slice(1 + d.pecas.length + conexoesLoja(d).length)
-}
-
 function encaixesPorPeca(tipo: string): number {
   return ({ te: 3, cotovelo: 2, suporteEixo: 1, ponteira: 1 } as Record<string, number>)[tipo] ?? 0
 }
@@ -209,7 +206,7 @@ function encaixesPorPeca(tipo: string): number {
 export function cortes(d: Design) {
   const mapa = new Map<string, { nome: string; comprimento: number; qtd: number }>()
   for (const t of d.tubos) {
-    const nome = t.nome.replace(/ \([^)]*\)$/, '') // tira o lado: (esq)/(dir)/(left)/(right)
+    const nome = semLado(t.nome)
     const k = `${nome}|${t.comprimento}`
     const atual = mapa.get(k)
     if (atual) atual.qtd++

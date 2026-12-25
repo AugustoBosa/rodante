@@ -82,7 +82,7 @@ p { margin: 0 0 0.8em; text-wrap: pretty; }
 a { color: inherit; text-underline-offset: 0.2em; text-decoration-thickness: 1.5px; }
 a:hover { text-decoration-color: var(--azul); }
 :focus-visible { outline: 3px solid var(--azul); outline-offset: 3px; }
-.num, td.num, .mono { font-variant-numeric: tabular-nums; }
+.num, td.num { font-variant-numeric: tabular-nums; }
 .mudo { color: var(--tinta-2); }
 .visualmente-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 svg.ico { width: 1.2em; height: 1.2em; flex: none; stroke-width: 1.75; }
@@ -280,7 +280,6 @@ select option { background: var(--papel); color: var(--tinta); }
 .medidas-lista { display: grid; gap: 12px; }
 .medida { padding: 14px 16px; border: var(--traco) solid var(--cinza-2); border-radius: var(--raio); transition: border-color 0.2s, box-shadow 0.25s var(--sai), background-color 0.2s; }
 .medida[data-ativo='true'] { border-color: var(--azul); box-shadow: 0 0 0 1.5px var(--azul); background: color-mix(in srgb, var(--azul-claro) 45%, var(--papel)); }
-.medida .ilustracao-mini { display: none; }
 .barra-passos { position: sticky; bottom: 0; z-index: 5; display: flex; gap: 12px; justify-content: space-between; padding: 14px var(--margem) 14px clamp(24px, 3vw, 48px); border-top: var(--traco) solid var(--tinta); background: var(--papel); }
 .barra-passos .btn { min-width: 150px; }
 .resumo { display: grid; grid-template-columns: max-content 1fr; gap: 0; margin: 0 0 16px; border-top: var(--traco) solid var(--tinta); }
@@ -297,7 +296,6 @@ select option { background: var(--papel); color: var(--tinta); }
 [tabindex="-1"]:focus { outline: none; }
 .fita-rotulo small { font-weight: 600; opacity: 0.85; margin-left: 4px; }
 .ilustracao { width: 100%; height: 100%; }
-.ilustracao .silhueta { fill: var(--cinza-1); stroke: var(--tinta); }
 
 /* ---------- prancha ---------- */
 .prancha { position: relative; height: calc(100svh - var(--topo)); display: grid; grid-template-columns: minmax(280px, 330px) minmax(0, 1fr) minmax(360px, 440px); grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
@@ -323,7 +321,6 @@ select option { background: var(--papel); color: var(--tinta); }
 .vista-controles .sep { width: 1.5px; background: var(--cinza-2); margin: 4px 2px; }
 .vista .aproximado { position: absolute; left: 16px; top: 14px; z-index: 2; font-size: 0.85rem; color: var(--tinta-2); display: flex; gap: 6px; align-items: center; }
 .lateral { position: relative; z-index: 3; background: var(--papel); border-left: var(--traco) solid var(--tinta); overflow: auto; display: flex; flex-direction: column; }
-.alca { display: none; }
 .abas { flex: none; display: flex; flex-wrap: wrap; border-bottom: var(--traco) solid var(--tinta); position: sticky; top: 0; background: var(--papel); z-index: 1; }
 .abas button { flex: 1 0 30%; font: 700 0.9rem var(--fonte); border: 0; background: none; color: var(--tinta-2); padding: 14px 10px; cursor: pointer; white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; justify-content: center; }
 .abas button:hover { color: var(--tinta); }
@@ -422,7 +419,6 @@ tr:hover td { background: var(--papel-2); }
   .vista[data-guia] { height: 44svh; }
   .guia-acoes { position: static; }
   .vista-controles { justify-content: flex-start; bottom: 10px; mask-image: linear-gradient(90deg, #000 85%, transparent); }
-  .vista-controles .btn { flex: none; }
   .lateral { border-left: 0; overflow: visible; }
   .painel { border-right: 0; border-top: var(--traco) solid var(--tinta); }
   .prancha-topo .acoes { margin-left: 0; }
@@ -469,7 +465,7 @@ tr:hover td { background: var(--papel-2); }
 
 /* ---------- impressão: prancha vira PDF ---------- */
 @media print {
-  .topo, .rodape, .prancha-topo .acoes, .painel, .abas, .vista-controles, .nao-imprimir, .alca { display: none !important; }
+  .topo, .rodape, .prancha-topo .acoes, .painel, .abas, .vista-controles, .nao-imprimir { display: none !important; }
   body, .prancha { background: #fff !important; color: #000; }
   .prancha { display: block; height: auto; overflow: visible; }
   .vista { height: 420px; page-break-after: always; position: static; }

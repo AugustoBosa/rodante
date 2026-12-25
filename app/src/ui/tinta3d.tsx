@@ -12,8 +12,6 @@ export const COR = {
   get pelo() { return v('--pelo') },
   get focinho() { return v('--focinho') },
   get azul() { return v('--azul') },
-  get cinza1() { return v('--cinza-1') },
-  get cinza2() { return v('--cinza-2') },
   get cinza3() { return v('--cinza-3') },
 }
 
@@ -22,11 +20,11 @@ gradiente.minFilter = gradiente.magFilter = NearestFilter
 gradiente.needsUpdate = true
 
 /** Material de manual. Use como filho de <mesh>. */
-export function Tinta({ cor, traco = 1.2, contorno = true }: { cor?: string; traco?: number; contorno?: boolean }) {
+export function Tinta({ cor, traco = 1.2 }: { cor?: string; traco?: number }) {
   return (
     <>
       <meshToonMaterial color={cor ?? COR.papel} gradientMap={gradiente} />
-      {contorno && <Outlines screenspace thickness={traco} color={COR.tinta} />}
+      <Outlines screenspace thickness={traco} color={COR.tinta} />
     </>
   )
 }

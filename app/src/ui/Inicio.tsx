@@ -22,9 +22,9 @@ const REGRAS: { sim: boolean; titulo: string; texto: string }[] = [
 
 export function Inicio() {
   const temRascunho = !!lerRascunho()
-  const [tipo, setTipo] = useState<TipoCadeira>('traseira')
+  const [tipo, setTipo] = useState<TipoCadeira>(() => lerRascunho()?.tipo ?? 'traseira')
   const p = useMemo(() => projetoProvisorio(tipo), [tipo])
-  const [capa, capaVisivel] = useVisivel<HTMLDivElement>('0px')
+  const [capa, capaVisivel] = useVisivel<HTMLDivElement>()
 
   function comecar() {
     gravarRascunho({ ...(lerRascunho() ?? {}), tipo })

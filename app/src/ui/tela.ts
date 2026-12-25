@@ -21,16 +21,16 @@ export const tem3D: boolean = (() => {
   }
 })()
 
-/** Ref + "está perto da tela?" (pausa o 3D fora dela). */
-export function useVisivel<T extends Element>(margem = '200px') {
+/** Ref + "está na tela?" (pausa o 3D fora dela). */
+export function useVisivel<T extends Element>() {
   const ref = useRef<T>(null)
   const [v, setV] = useState(false)
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const io = new IntersectionObserver(([e]) => setV(e.isIntersecting), { rootMargin: margem })
+    const io = new IntersectionObserver(([e]) => setV(e.isIntersecting))
     io.observe(el)
     return () => io.disconnect()
-  }, [margem])
+  }, [])
   return [ref, v] as const
 }
