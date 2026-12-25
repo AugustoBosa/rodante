@@ -10,7 +10,13 @@ import { movimentoReduzido } from './tela'
 
 // Shiba Inu de Quaternius (CC0), ver public/modelos/LICENCAS.txt.
 // As raças em COM_MODELO têm arquivo próprio, feito por scripts/racas.py com os ossos e animações dele.
-export const COM_MODELO = ['basset', 'beagle', 'border', 'boxer', 'bulldog-frances', 'cocker', 'corgi', 'dachshund', 'golden', 'labrador', 'lhasa', 'pastor-alemao', 'pug', 'rottweiler', 'shih-tzu', 'yorkshire']
+export const COM_MODELO = [
+  'akita', 'basset', 'beagle', 'bernese', 'bichon', 'border', 'boston', 'boxer',
+  'bulldog-frances', 'bulldog-ingles', 'cavalier', 'chihuahua', 'cocker', 'corgi', 'dachshund', 'dalmata',
+  'dobermann', 'fox-paulistinha', 'golden', 'heeler', 'husky', 'jack-russell', 'labrador', 'lhasa',
+  'malinois', 'maltes', 'pastor-alemao', 'pequines', 'pinscher', 'pit-bull', 'poodle', 'pug',
+  'rottweiler', 'schnauzer', 'shih-tzu', 'spitz', 'westie', 'yorkshire',
+]
 const urlCao = (raca = '') => {
   const r = raca.replace(/-mini$/, '') // miniatura: mesmas proporções, outra escala
   return `${import.meta.env.BASE_URL}modelos/${COM_MODELO.includes(r) ? r : 'shiba'}.glb`
@@ -59,7 +65,7 @@ function medir(cena: Object3D): Ref {
   const quadril = osso('BackLeg.L')
   const comp = quadril.x - ombro.x
   const tronco = pts.filter((p) => p.x >= ombro.x && p.x <= quadril.x)
-  const dorso = tronco.filter((p) => p.x >= ombro.x + comp * 0.35) // sem o pescoço
+  const dorso = tronco.filter((p) => p.x >= ombro.x + comp * 0.35 && p.x <= ombro.x + comp * 0.7) // sem o pescoço nem a cauda enrolada
   const zs = pts.map((p) => p.z)
   const xs = pts.map((p) => p.x)
   const z0 = Math.min(...zs)

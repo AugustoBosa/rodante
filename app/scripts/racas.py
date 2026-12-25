@@ -133,6 +133,66 @@ RACAS |= {
                        tufos=[(.17, .84, 2.74, (.18, .22, .19)), (0, .74, 2.52, (.20, .24, .22)), (.43, .42, 2.62, (.12, .24, .42)), (0, .36, 3.34, (.13, .17, .15))]),
 }
 
+_rng = np.random.default_rng(7)
+MANCHAS = [(f + .13 * (k % 2) + _rng.uniform(-.05, .05), h + _rng.uniform(-.06, .06), _rng.uniform(.05, .10))
+           for k, h in enumerate((1.45, 1.68, 1.9, 2.1)) for f in np.arange(-.95 if h > 1.6 else -.8, .95, .3)]
+
+RACAS |= {
+    # --- pelo curto
+    # quase quadrado; crânio de maçã; orelha grande e aberta (FCI 218)
+    'chihuahua': molde(1.06, .5, .42, (-.18, 3.36, .66, .28, .48, .88, .19, .33, .42), ('em_pe', .24, .60, .35), RABO_ALTO, pescoco=(.42, .31), grossura=1.0, nariz=.08, olho=.10),
+    # quadrado; cabeça = metade da linha de cima (FCI 185)
+    'pinscher': molde(1.0, .5, .39, (.0, 3.28, .56, .48, .35, .64, .19, .31, .20), ('em_pe', .15, .42, .15), RABO_ALTO, dobra=.3, pescoco=(.42, .29), grossura=1.0, nariz=.08, olho=.065),
+    # largo e baixo; cara muito curta; orelha em rosa; cauda baixa e curta (FCI 149)
+    'bulldog-ingles': molde(1.12, .36, .76, (-.44, 3.22, .80, .20, .70, 1.08, .52, .66, .40), ('caida', .34, .92, .15, .30), [(.12, 1.88, .13), (-.06, 1.72, .09), (-.10, 1.58, .04)], dobra=.18, pescoco=(.72, .62), grossura=1.8, nariz=.12, olho=.085,
+                            tracos=[boca(2.62, .46, .34), [(0, 2.95), (.18, 2.99), (.34, 2.92)]]),
+    # crânio largo; orelha curta e alta; cauda baixa, afinando (FCI 286)
+    'pit-bull': molde(1.05, .46, .58, (-.02, 3.28, .70, .42, .54, .84, .34, .50, .24), ('caida', .40, .94, .16, .30), [(.12, 1.9, .12), (-.15, 1.62, .10), (-.42, 1.28, .075), (-.62, 1.1, .03)], pescoco=(.60, .50), grossura=1.4, nariz=.1, olho=.06, tracos=[boca(2.86, .28, .14)]),
+    # até 5% mais longo que alto; pescoço longo; degrau leve; orelha natural (FCI 143)
+    'dobermann': molde(1.03, .5, .43, (.04, 3.36, .62, .62, .37, .68, .22, .38, .15), ('caida', .38, .84, .19, .50), [(.15, 1.98, .12), (-.2, 2.08, .10), (-.6, 2.32, .07), (-.88, 2.62, .03)], dobra=.34, pescoco=(.47, .33), grossura=1.15, nariz=.09),
+    # comprimento : altura = 10 : 9; cotovelo a 50%; crânio = focinho (FCI 153)
+    'dalmata': molde(1.11, .5, .43, (.02, 3.26, .60, .56, .40, .72, .24, .41, .20), ('caida', .36, .86, .20, .54), [(.12, 1.97, .12), (-.25, 1.86, .10), (-.7, 1.82, .07), (-1.05, 1.98, .03)], dobra=.28, pescoco=(.47, .34), grossura=1.15, nariz=.09, manchas=MANCHAS),
+    # mais longo que alto; peito = metade da altura; orelha em botão (FCI 345)
+    'jack-russell': molde(1.14, .5, .44, (.0, 3.22, .60, .48, .39, .70, .23, .38, .18), ('caida', .44, .88, .18, .36), RABO_ALTO, dobra=.16, pescoco=(.46, .34), grossura=1.15, nariz=.085, olho=.065),
+    # quadrado; orelha semi-ereta com a ponta caída; cauda alegre (FCI 341)
+    'fox-paulistinha': molde(1.0, .52, .38, (.02, 3.32, .58, .48, .36, .62, .19, .31, .17), ('caida', .46, 1.0, .16, .28), [(.15, 1.98, .10), (-.1, 2.2, .08), (-.27, 2.52, .06), (-.27, 2.85, .03)], dobra=.32, pescoco=(.41, .29), grossura=1.0, nariz=.08, olho=.065),
+    # quadrado; focinho mais curto que largo; orelha em pé; cauda curta e baixa (FCI 140)
+    'boston': molde(1.0, .48, .47, (-.32, 3.40, .68, .19, .50, .88, .37, .50, .38), ('em_pe', .17, .44, .2), [(.12, 1.9, .11), (-.04, 1.8, .08), (-.1, 1.7, .03)], dobra=.3, pescoco=(.47, .36), grossura=1.1, nariz=.095, olho=.11, tracos=[boca(2.86, .31, .2)]),
+    # quadrado; focinho = metade da cabeça; cauda até o jarrete (FCI 15)
+    'malinois': molde(1.0, .5, .43, (.03, 3.30, .57, .57, .37, .68, .19, .35, .17), ('em_pe', .15, .50, .1), [(.1, 1.92, .13), (-.14, 1.6, .15), (-.28, 1.2, .15), (-.46, .9, .10), (-.68, .85, .04)], dobra=.3, pescoco=(.52, .39), grossura=1.12, nariz=.085),
+    # comprimento : altura = 10 : 9; crânio largo; cauda até o jarrete (FCI 287)
+    'heeler': molde(1.12, .47, .53, (.0, 3.20, .66, .44, .47, .78, .26, .42, .20), ('em_pe', .16, .38, .15), [(.1, 1.92, .14), (-.2, 1.6, .16), (-.42, 1.2, .15), (-.62, .95, .05)], dobra=.15, pescoco=(.60, .49), grossura=1.3, nariz=.09),
+    # --- pelo longo (aparado)
+    # altura : comprimento = 10 : 11; cauda grossa enrolada sobre o dorso (FCI 255)
+    'akita': molde(1.1, .5, .58, (-.02, 3.30, .72, .47, .56, .88, .30, .47, .24), ('em_pe', .18, .40, .2), [(.15, 2.05, .17), (-.15, 2.35, .20), (-.05, 2.72, .21), (.25, 2.80, .20), (.38, 2.52, .14), (.24, 2.36, .06)], dobra=.18, pescoco=(.68, .56), grossura=1.45, nariz=.1),
+    # focinho = crânio; cauda de raposa em foice (FCI 270)
+    'husky': molde(1.07, .5, .49, (.02, 3.24, .60, .55, .43, .75, .215, .37, .23), ('em_pe', .15, .38, .25), [(.12, 2.02, .14), (-.2, 2.2, .18), (-.36, 2.55, .21), (-.2, 2.9, .18), (.05, 3.0, .06)], pescoco=(.60, .48), grossura=1.25, nariz=.09),
+    # altura : comprimento = 9 : 10; peito = metade da altura; cauda peluda caída (FCI 45)
+    'bernese': molde(1.11, .47, .59, (.0, 3.28, .68, .50, .52, .85, .30, .50, .27), ('caida', .36, .86, .24, .58), [(.1, 1.95, .16), (-.2, 1.6, .22), (-.38, 1.15, .24), (-.5, .75, .17), (-.6, .55, .05)], dobra=.12, pescoco=(.68, .56), grossura=1.5, nariz=.105),
+    # focinho = 9/10 do crânio; cotovelo a 5/9 da altura (FCI 172)
+    'poodle': molde(1.05, .5, .46, (.04, 3.24, .60, .54, .39, .70, .18, .32, .20), ('caida', .36, .60, .27, .85), [(.15, 2.0, .10), (-.04, 2.38, .08), (-.1, 2.66, .10), (-.13, 2.86, .22), (-.14, 3.08, .22), (-.14, 3.26, .08)], dobra=.18, pescoco=(.47, .36), grossura=1.4, nariz=.08, olho=.065,
+                    tufos=[(0, .24, 3.24, (.40, .34, .34))]),
+    # corpo 1/3 mais longo que alto; focinho = 4/11 da cabeça; cauda em arco sobre a garupa (FCI 65)
+    'maltes': molde(1.32, .40, .52, (-.14, 3.30, .66, .36, .48, .82, .24, .38, .28), ('caida', .36, .82, .25, .88), SOBRE_O_DORSO, dobra=.08, pescoco=(.52, .42), grossura=1.6, nariz=.085, olho=.085,
+                    tufos=[(.13, .90, 2.74, (.15, .18, .13)), (0, .28, 3.32, (.20, .22, .14))]),
+    # quadrado; focinho : crânio = 2 : 3; juba e cauda cheia sobre o dorso (FCI 97)
+    'spitz': molde(1.0, .40, .68, (-.10, 3.30, .58, .36, .44, .74, .175, .29, .27), ('em_pe', .15, .46, .1), [(.2, 2.05, .18), (0, 2.38, .26), (.1, 2.72, .30), (.4, 2.80, .28), (.62, 2.62, .12)], dobra=.08, pescoco=(.74, .54), grossura=1.3, nariz=.08, olho=.08),
+    # quadrado; cabeça retangular com barba e sobrancelha (FCI 183)
+    'schnauzer': molde(1.0, .46, .47, (.0, 3.26, .62, .52, .39, .72, .26, .46, .17), ('caida', .42, .94, .17, .36), RABO_ALTO, dobra=.14, pescoco=(.47, .36), grossura=1.5, nariz=.09, olho=.06,
+                       tufos=[(.13, .90, 2.70, (.19, .28, .20)), (0, .98, 2.52, (.18, .20, .22)), (.18, .60, 3.14, (.10, .15, .07))]),
+    # dorso reto; focinho afinando; orelha pequena em ponta; cauda reta para cima (FCI 85)
+    'westie': molde(1.1, .42, .53, (-.12, 3.28, .62, .34, .50, .88, .25, .40, .30), ('em_pe', .12, .28, .1), [(.12, 2.0, .15), (-.02, 2.3, .13), (-.08, 2.6, .10), (-.1, 2.88, .04)], dobra=.08, pescoco=(.56, .47), grossura=1.6, nariz=.09, olho=.08,
+                    tufos=[(.36, .40, 2.80, (.22, .26, .32)), (0, .78, 2.60, (.24, .22, .18))]),
+    # crânio : focinho = 3 : 2; peito = altura do cotovelo; cabeça em pompom (FCI 215)
+    'bichon': molde(1.12, .43, .56, (-.14, 3.26, .66, .34, .48, .82, .26, .40, .28), ('caida', .36, .80, .20, .55), SOBRE_O_DORSO, dobra=.08, pescoco=(.56, .46), grossura=1.7, nariz=.09, olho=.085,
+                    tufos=[(0, .20, 3.06, (.66, .40, .58)), (.13, .84, 2.70, (.18, .18, .15))]),
+    # focinho curto; orelha longa, inserida no alto; cauda no nível do dorso (FCI 136)
+    'cavalier': molde(1.08, .45, .47, (-.10, 3.28, .64, .34, .47, .82, .27, .42, .34), ('caida', .34, .82, .30, 1.02), [(.12, 2.0, .13), (-.2, 2.05, .16), (-.55, 2.12, .17), (-.88, 2.2, .05)], dobra=.14, pescoco=(.48, .37), grossura=1.3, nariz=.09, olho=.10),
+    # pernas curtas; cara chata e larga; juba; orelha na altura do crânio (FCI 207)
+    'pequines': molde(1.3, .29, .66, (-.40, 3.16, .72, .11, .66, .94, .44, .46, .38), ('caida', .36, .86, .30, .92), SOBRE_O_DORSO, dobra=.06, pescoco=(.78, .68), grossura=1.7, nariz=.1, olho=.11,
+                      tracos=[boca(2.62, .30, .1), [(0, 2.92), (.16, 2.94), (.30, 2.84)]]),
+}
+
 # patas do Shiba: (h, f - f da junta, meia profundidade, meia largura, x)
 FRENTE = [(1.8, 0, .26, .09, .27), (1.5, .03, .25, .15, .31), (1.12, -.04, .18, .13, .34), (.9, -.05, .135, .11, .34), (.6, 0, .105, .092, .335),
           (.36, .05, .098, .09, .33), (.24, .08, .11, .10, .33), (.13, .15, .18, .13, .33), (.05, .17, .20, .135, .33), (0, .17, .18, .12, .33)]
@@ -272,8 +332,8 @@ def para_fora(v, f):
     return v, (f if vol > 0 else f[:, ::-1])
 
 
-def bola(c, raio, achata=(1, 1, 1), n=10):
-    a = np.array([[[np.sin(t) * np.cos(p), np.cos(t), np.sin(t) * np.sin(p)] for p in np.arange(n) * 2 * np.pi / n] for t in np.linspace(.15, np.pi - .15, 7)])
+def bola(c, raio, achata=(1, 1, 1), n=10, m=7):
+    a = np.array([[[np.sin(t) * np.cos(p), np.cos(t), np.sin(t) * np.sin(p)] for p in np.arange(n) * 2 * np.pi / n] for t in np.linspace(.15, np.pi - .15, m)])
     return tubo_de_aneis(np.array(c) + a * raio * np.array(achata))
 
 
@@ -398,6 +458,11 @@ def gravar(nome, r):
         for t in r.get('tracos', []):
             v, f = traco([(sg * a, b) for a, b in t], corpo, faces)
             partes['Black'].append((v, f, np.tile(cab, (len(v), 1))))
+    for k, (fo, h, ra) in enumerate(r.get('manchas', [])):  # discos rentes ao corpo, um lado de cada vez
+        for sg in (1, -1):
+            f2 = fo + sg * .05 * (k % 3 - 1)
+            v, f = bola((sg * (superficie(corpo, faces, 0, h, f2) - .012), h, f2), ra, (.25, 1, 1), 8, 4)
+            partes['Black'].append((v, f, pesos(v, P, juntas)))
     fo, h, ra = r['nariz']
     v, f = bola((0, h, fo), ra, (1.15, .8, .8))
     partes['Black'].append((v, f, np.tile(cab, (len(v), 1))))
@@ -456,7 +521,7 @@ def gravar(nome, r):
     tr = corpo[(corpo[:, 2] >= zq) & (corpo[:, 2] <= zo)]
     u, lg = (zo - tr[:, 2]) / (zo - zq), np.ptp(tr[:, 0])
     fundo = lambda a, b: tr[(abs(tr[:, 0]) < .08 * lg) & (u > a) & (u < b), 1].min()
-    costas = tr[u >= .35, 1].max()
+    costas = tr[(u >= .35) & (u <= .7), 1].max()
     print('  prop:', [round(float(q / costas), 2) for q in (fundo(.7, .9), fundo(.1, .3), zo - zq, lg)])
     print(f'{nome}: {len(corpo)} vértices no corpo, {arq.stat().st_size / 1024:.0f} KB')
 

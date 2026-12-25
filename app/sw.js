@@ -1,5 +1,6 @@
 // Service worker: o app abre sem internet depois da primeira visita.
 // vite.config.ts troca VERSAO e ARQUIVOS no build. O motor CAD (WASM, 23 MB) fica fora: src/cad/worker.ts guarda depois do 1º uso.
+// Dos cães, só o Shiba vem na instalação; o modelo de cada raça é guardado quando aparece pela primeira vez.
 const PREFIXO = 'rodante-app-' // o domínio github.io é dividido com outros projetos: só mexer no que é nosso
 const NOME = PREFIXO + '__VERSAO__'
 const ARQUIVOS = ['__ARQUIVOS__']
@@ -22,10 +23,24 @@ self.addEventListener('activate', (e) => {
 
 const guardado = (pedido) => caches.open(NOME).then((c) => c.match(pedido, { ignoreVary: true }))
 
+// Sem internet e raça nunca aberta: o Shiba entra no lugar (mesmo esqueleto).
+const modelo = async (r) => {
+  const c = await guardado(r)
+  if (c) return c
+  try {
+    const nova = await fetch(r)
+    if (nova.ok) (await caches.open(NOME)).put(r, nova.clone()).catch(() => {})
+    return nova
+  } catch {
+    return (await guardado('./modelos/shiba.glb')) ?? Response.error()
+  }
+}
+
 self.addEventListener('fetch', (e) => {
   const { request: r } = e
   if (r.method !== 'GET' || !r.url.startsWith(self.registration.scope)) return
   // Página: rede primeiro, para a versão nova chegar logo. Resto: cópia guardada primeiro.
   if (r.mode === 'navigate') e.respondWith(fetch(r).catch(async () => (await guardado(PAGINA)) ?? Response.error()))
+  else if (r.url.endsWith('.glb')) e.respondWith(modelo(r))
   else e.respondWith(guardado(r).then((c) => c ?? fetch(r)))
 })

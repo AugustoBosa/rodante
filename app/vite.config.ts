@@ -14,7 +14,7 @@ function offline(): Plugin {
     closeBundle() {
       const arquivos = readdirSync(dist, { recursive: true, encoding: 'utf8' })
         .map((a) => a.replaceAll('\\', '/'))
-        .filter((a) => statSync(join(dist, a)).isFile() && !/\.(wasm|txt)$|^sw\.js$/.test(a))
+        .filter((a) => statSync(join(dist, a)).isFile() && !/\.(wasm|txt)$|^sw\.js$|modelos\/(?!shiba)/.test(a))
         .sort()
       const modelo = readFileSync('sw.js', 'utf8')
       const h = createHash('sha256').update(modelo)
