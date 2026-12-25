@@ -1,4 +1,5 @@
 # Rodante: documentação técnica
+[![en](https://img.shields.io/badge/lang-en-red.svg)](TECHNICAL.md) [![pt-br](https://img.shields.io/badge/lang-pt--br-green.svg)](TECHNICAL.pt-br.md)
 
 [Voltar ao README](../README.pt-br.md)
 

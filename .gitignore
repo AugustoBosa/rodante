@@ -18,7 +18,7 @@ AGENTS.md
 .obsidian/
 graphify-out/
 /docs/*
-!/docs/TECNICO.md
+!/docs/TECHNICAL*.md
 !/docs/img/
 wiki/
 workflow/

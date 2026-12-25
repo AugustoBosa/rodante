@@ -30,7 +30,7 @@ Gratuito, sem conta e sem cadastro. Em português e inglês.
 
 ## Para programadores
 
-Como rodar, estrutura e funcionamento: [docs/TECNICO.md](docs/TECNICO.md).
+Como rodar, estrutura e funcionamento: [docs/TECHNICAL.pt-br.md](docs/TECHNICAL.pt-br.md).
 
 ## Licença
 

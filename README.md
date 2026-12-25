@@ -30,7 +30,7 @@ Free, no account, no sign-up. In Portuguese and English.
 
 ## For developers
 
-How to run, structure and internals: [docs/TECNICO.md](docs/TECNICO.md) (in Portuguese).
+How to run, structure and internals: [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
 ## License
 
