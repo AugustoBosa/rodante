@@ -1,10 +1,12 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Inicio } from './ui/Inicio'
 import { Wizard } from './ui/Wizard'
 import { Projetos } from './ui/Projetos'
 import { Carregando } from './ui/Carregando'
 import { deLink, importar, obter } from './store'
 import { SeletorIdioma } from './ui/SeletorIdioma'
+import { MenuAcesso } from './ui/MenuAcesso'
+import { acesso, ouvirAcesso } from './acesso'
 import { AvisoDev } from './ui/AvisoDev'
 import { bcp47, tr } from './i18n'
 
@@ -49,6 +51,7 @@ function Marca() {
 
 export default function App() {
   const [rota, id] = useRota()
+  useSyncExternalStore(ouvirAcesso, () => acesso) // trocar uma opção redesenha a tela
   const main = useRef<HTMLElement>(null)
   const linkInvalido = rota === 'p' && !!id && !deLink(id)
 
@@ -99,6 +102,7 @@ export default function App() {
             <span className="rotulo-longo">{tr('Meus projetos', 'My projects')}</span>
             <span aria-hidden="true" className="rotulo-curto">{tr('Projetos', 'Projects')}</span>
           </a>
+          <MenuAcesso />
           <SeletorIdioma />
         </nav>
       </header>

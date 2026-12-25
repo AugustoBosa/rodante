@@ -7,6 +7,7 @@ import type { QualMedida } from './Ilustracao'
 import { Cao3D, useCao, type Marcos } from './Cao3D'
 import { COR, DepoisDoPrimeiroQuadro } from './tinta3d'
 import { movimentoReduzido } from './tela'
+import { MedirQuadros, useNitidez } from './capacidade'
 import { formatoNumero, tr } from '../i18n'
 
 const CAMPO: Record<QualMedida, keyof Medidas> = {
@@ -126,10 +127,11 @@ export default function PalcoMedida({ med, foco, raca, ativo = true }: { med: Me
       className="cena"
       orthographic
       frameloop={ativo ? 'always' : 'never'}
-      dpr={[1, 2]}
+      dpr={useNitidez()}
       camera={{ position: [0, -4000, 400], up: [0, 0, 1], zoom: 0.5, near: 1, far: 20000 }}
       aria-label={tr('Cão em 3D mostrando onde passar a fita métrica.', '3D dog showing where to place the tape measure.')}
     >
+      <MedirQuadros />
       <Suspense fallback={null}>
         <Cena med={med} foco={foco} raca={raca} />
       </Suspense>

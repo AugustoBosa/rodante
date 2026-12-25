@@ -1,4 +1,5 @@
 import type { SpecPeca } from '../model/types'
+import { acesso } from '../acesso'
 
 // Uma cor por tipo de peça impressa: a mesma no 3D, no inventário, na lista e nas miniaturas.
 // Tons médios que leem no claro e no escuro; nenhum é o azul de ação (destaque) nem o vermelho de erro.
@@ -13,10 +14,23 @@ const COR_TIPO = {
   loja: '#a5714a', // marrom do PVC soldável: conexões compradas
 } as const
 
+/** Modo daltônico: do mais claro ao mais escuro, para não depender só do matiz. */
+export const CORES_DALTONICO: Record<keyof typeof COR_TIPO, string> = {
+  ponteira: '#f0e442',
+  te45: '#e0b0d2',
+  cotovelo: '#35b394',
+  cupom: '#8e897e',
+  te90: '#c64f08',
+  suporteEixo: '#1f6f6b',
+  clipSela: '#7d2c5c',
+  loja: '#4a2f16',
+}
+
 export function corPeca(s: SpecPeca): string {
-  if (s.compra) return s.tipo === 'clipSela' ? COR_CINTA : COR_TIPO.loja
-  if (s.tipo === 'te') return s.angulo >= 90 ? COR_TIPO.te90 : COR_TIPO.te45
-  return COR_TIPO[s.tipo]
+  const cor = acesso.cores ? CORES_DALTONICO : COR_TIPO
+  if (s.compra) return s.tipo === 'clipSela' ? COR_CINTA : cor.loja
+  if (s.tipo === 'te') return s.angulo >= 90 ? cor.te90 : cor.te45
+  return cor[s.tipo]
 }
 
 /** Cintas, arnês e sela (fita de nylon): cor de tecido, longe das cores das peças. */

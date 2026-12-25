@@ -9,6 +9,7 @@ import { tr } from '../i18n'
 import { COR, DepoisDoPrimeiroQuadro, gradiente, Tinta } from './tinta3d'
 import { Cao3D, useCao } from './Cao3D'
 import { movimentoReduzido } from './tela'
+import { MedirQuadros, useNitidez } from './capacidade'
 import { COR_ALMOFADA, COR_CINTA, COR_FUNDA, corPeca } from './coresPecas'
 import { comprimentoClip } from '../model/design'
 import { FITA_L } from '../model/defaults'
@@ -435,13 +436,14 @@ export const Vista3D = forwardRef<Vista3DHandle, Props>(function Vista3D(
   const yC = Math.abs(d.juntas.find((j) => j.spec.tipo === 'cotovelo' || j.spec.tipo === 'ponteira')?.pos[1] ?? 0)
   const yCota = -(c.larguraTotal / 2 + 40)
   const e = explodir
+  const nitidez = useNitidez()
 
   return (
     <Canvas
       className="cena"
       orthographic
       frameloop={!ativo ? 'never' : anima ? 'always' : 'demand'}
-      dpr={[1, 2]}
+      dpr={nitidez}
       gl={{ preserveDrawingBuffer: true, antialias: true }}
       camera={{ position: [-3000, -3000, 3000], up: [0, 0, 1], zoom: 0.5, near: 1, far: 40000 }}
       aria-label={tr('Modelo 3D do quadro. Arraste para girar, role para aproximar.', 'Frame 3D model. Drag to rotate, scroll to zoom.')}
@@ -495,6 +497,7 @@ export const Vista3D = forwardRef<Vista3DHandle, Props>(function Vista3D(
       <OrbitControls ref={ctl} makeDefault enabled={controles} enableZoom={controles} autoRotate={girar && !movimentoReduzido()} autoRotateSpeed={0.6} target={centro} />
       <Camera caixa={caixa} folga={folga} inicial={inicial} ctl={ctl} onOlhar={(f) => (olharRef.current = f)} />
       <Acordar ativo={ativo} />
+      {anima && <MedirQuadros />}
     </Canvas>
   )
 })
@@ -511,8 +514,9 @@ function Acordar({ ativo }: { ativo: boolean }) {
 /** Miniatura de uma peça: enquadrada sozinha, girando devagar quando visível. */
 export function MiniPeca({ mesh, rotulo, cor, ativo = true }: { mesh: ShapeMesh; rotulo: string; cor?: string; ativo?: boolean }) {
   const geo = useGeometria(mesh)
+  const nitidez = useNitidez()
   return (
-    <Canvas className="cena" frameloop={ativo && !movimentoReduzido() ? 'always' : 'demand'} dpr={[1, 2]} camera={{ position: [60, -80, 60], up: [0, 0, 1], fov: 30 }} aria-label={rotulo} gl={{ preserveDrawingBuffer: true }}>
+    <Canvas className="cena" frameloop={ativo && !movimentoReduzido() ? 'always' : 'demand'} dpr={nitidez} camera={{ position: [60, -80, 60], up: [0, 0, 1], fov: 30 }} aria-label={rotulo} gl={{ preserveDrawingBuffer: true }}>
       <hemisphereLight args={['#ffffff', '#9a958a', 1.3]} />
       <directionalLight position={[50, -100, 150]} intensity={1.6} />
       <Bounds fit clip observe margin={1.9}>

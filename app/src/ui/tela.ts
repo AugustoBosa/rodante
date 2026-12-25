@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { acesso } from '../acesso'
 
 // Utilidades de tela sem three.js (podem ir no pacote principal).
 
-export const movimentoReduzido = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+/** A pessoa (menu de acessibilidade) ou o sistema pede menos movimento? */
+export const movimentoReduzido = () => acesso.movimento
 
 /** WebGL bom o bastante para o 3D? Sem WebGL, pouca memória ou ?sem3d → desenhos 2D. */
 export const tem3D: boolean = (() => {
