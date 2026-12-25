@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { tr } from '../i18n'
 
-// Aviso de projeto em desenvolvimento: abre uma vez por aba/sessão.
+// Aviso de projeto concluído, com pedido de relatos: abre uma vez por aba/sessão.
 const CHAVE = 'rodante.aviso'
 const jaViu = () => {
   try {
@@ -26,16 +26,16 @@ export function AvisoDev() {
   }
   return (
     <dialog ref={d} className="aviso" aria-labelledby="aviso-t" onCancel={fechar}>
-      <h2 id="aviso-t">{tr('Projeto em desenvolvimento', 'Project in development')}</h2>
+      <h2 id="aviso-t">{tr('Projeto concluído', 'Project complete')}</h2>
       <p>
         {tr(
-          'O Rodante ainda está sendo construído: há muito a melhorar e corrigir. Qualquer sugestão é bem-vinda!',
-          'Rodante is still being built: there is a lot left to improve and fix. Any suggestion is welcome!',
+          'O Rodante está pronto para usar. Se você montou uma cadeira, conte como foi: os relatos ajudam a corrigir o projeto.',
+          'Rodante is ready to use. If you built a wheelchair, tell us how it went: reports help fix the project.',
         )}
       </p>
       <div className="aviso-acoes">
         <a className="btn" href="https://github.com/AugustoBosa/rodante/issues/new" target="_blank" rel="noreferrer">
-          {tr('Enviar sugestão', 'Send a suggestion')}
+          {tr('Enviar relato', 'Send a report')}
         </a>
         <button type="button" className="btn btn-primario" autoFocus onClick={fechar}>
           {tr('Entendi', 'Got it')}

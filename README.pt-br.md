@@ -24,7 +24,9 @@ Você mede o seu cão e o site devolve o projeto de uma cadeira de rodas para co
 - Conferir o ajuste e os cuidados com a pele.
 - Salvar, imprimir em PDF ou mandar o link do projeto para alguém.
 
-Gratuito, sem conta e sem cadastro. Em português e inglês.
+Gratuito, sem conta e sem cadastro. Em português, inglês, espanhol, francês, alemão e italiano.
+
+O projeto está concluído. Montou uma cadeira? [Conte como foi](https://github.com/AugustoBosa/rodante/issues/new): os relatos de quem montou servem para corrigir o projeto.
 
 > **Aviso:** nenhum projeto substitui a avaliação de um veterinário ou fisioterapeuta. Este é um projeto caseiro, sem teste de laboratório.
 

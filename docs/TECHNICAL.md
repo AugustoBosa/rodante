@@ -28,11 +28,19 @@ Live at **https://augustobosa.github.io/rodante/**. GitHub Pages serves the `gh-
 
 | Folder | Contents |
 |---|---|
-| `app/src/model/` | Frame rules in plain TS (`design.ts`), BOM and cuts (`bom.ts`), calibration knobs (`defaults.ts`) |
+| `app/src/model/` | Frame rules in plain TS (`design.ts`), BOM and cuts (`bom.ts`), assembly guide (`passos.ts`), harness and padding (`fixacao.ts`), PVC fittings (`conexoesPvc.ts`), calibration knobs (`defaults.ts`) |
 | `app/src/cad/` | Parts in Replicad (`pecas.ts`), running in a Web Worker (`worker.ts`) |
 | `app/src/ui/` | Screens: home, wizard, technical sheet with 3D, my projects |
 | `app/src/store.ts` | localStorage, shareable link and validation of imported data |
-| `app/src/i18n.ts` | Portuguese/English: each string carries both versions, `tr('pt', 'en')` |
+| `app/src/data/racas.ts` | Breeds: size ranges, 3D model and preview proportions |
+| `app/src/i18n.ts`, `app/src/locales/` | Six languages. Each string carries Portuguese and English, `tr('pt', 'en')`; the other four are catalogs keyed by the English string |
+| `app/src/acesso.ts`, `app/src/ui/MenuAcesso.tsx` | Accessibility menu: color-blind palette, contrast, reduced motion |
+| `app/sw.js` | Service worker: the app opens offline after the first visit; the CAD engine is cached after its first use |
+| `app/scripts/racas.py` | Generates the breed models in `app/public/modelos/` (needs numpy, scipy and the `sculta` command) |
+
+## Translations
+
+`npm run i18n:faltando` lists the strings missing from each catalog, and `npm test` fails if any is missing. To add a language: a file in `locales/`, an entry in `IDIOMAS` (`i18n.ts`) and a flag in `SeletorIdioma.tsx`.
 
 ## Calibration
 

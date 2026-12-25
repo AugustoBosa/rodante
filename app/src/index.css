@@ -479,7 +479,7 @@ tr:hover td { background: var(--papel-2); }
 /* ---------- cor da peça ---------- */
 .amostra { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.45em; border: 1.5px solid var(--tinta); border-radius: 2px; vertical-align: -0.05em; }
 
-/* ---------- aviso de projeto em desenvolvimento ---------- */
+/* ---------- aviso de projeto concluído ---------- */
 .aviso {
   max-width: min(480px, calc(100vw - 32px)); padding: 28px; border: var(--traco) solid var(--tinta);
   border-radius: var(--raio); background: var(--papel); color: var(--tinta);

@@ -28,11 +28,19 @@ No ar em **https://augustobosa.github.io/rodante/**. O GitHub Pages publica a br
 
 | Pasta | O que tem |
 |---|---|
-| `app/src/model/` | Regras do quadro em TS puro (`design.ts`), BOM e cortes (`bom.ts`), botões de calibração (`defaults.ts`) |
+| `app/src/model/` | Regras do quadro em TS puro (`design.ts`), BOM e cortes (`bom.ts`), guia de montagem (`passos.ts`), fixação e almofadas (`fixacao.ts`), conexões de PVC (`conexoesPvc.ts`), botões de calibração (`defaults.ts`) |
 | `app/src/cad/` | Peças em Replicad (`pecas.ts`), rodando num Web Worker (`worker.ts`) |
 | `app/src/ui/` | Telas: início, wizard, prancha técnica com 3D, meus projetos |
 | `app/src/store.ts` | localStorage, link compartilhável e validação de dados importados |
-| `app/src/i18n.ts` | Português/inglês: cada texto leva as duas versões, `tr('pt', 'en')` |
+| `app/src/data/racas.ts` | Raças: faixas de tamanho, modelo 3D e proporções da prévia |
+| `app/src/i18n.ts`, `app/src/locales/` | Seis idiomas. Cada texto leva português e inglês, `tr('pt', 'en')`; os outros quatro são catálogos cuja chave é a frase em inglês |
+| `app/src/acesso.ts`, `app/src/ui/MenuAcesso.tsx` | Menu de acessibilidade: cores para daltônicos, contraste, menos movimento |
+| `app/sw.js` | Service worker: o app abre sem internet depois da primeira visita; o motor CAD é guardado depois do primeiro uso |
+| `app/scripts/racas.py` | Gera os modelos das raças em `app/public/modelos/` (precisa de numpy, scipy e do comando `sculta`) |
+
+## Traduções
+
+`npm run i18n:faltando` lista as frases que faltam em cada catálogo, e o `npm test` falha se faltar alguma. Para somar um idioma: um arquivo em `locales/`, uma entrada em `IDIOMAS` (`i18n.ts`) e uma bandeira em `SeletorIdioma.tsx`.
 
 ## Calibração
 

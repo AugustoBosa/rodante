@@ -24,7 +24,9 @@ Measure your dog and the site gives you the plans for a wheelchair you can build
 - Check the fit and skin care.
 - Save, print as PDF or send someone a link to the project.
 
-Free, no account, no sign-up. In Portuguese and English.
+Free, no account, no sign-up. In Portuguese, English, Spanish, French, German and Italian.
+
+The project is complete. Built a wheelchair? [Tell us how it went](https://github.com/AugustoBosa/rodante/issues/new): reports from people who built one are used to fix the design.
 
 > **Warning:** no design replaces an assessment by a veterinarian or physiotherapist. This is a homemade project and has not been lab tested.
 
