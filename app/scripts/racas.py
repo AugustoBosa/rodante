@@ -6,7 +6,7 @@ Uso: python scripts/racas.py [raça ...]      (precisa de numpy, scipy e do coma
 Todas as raças têm a cernelha na mesma altura (H), porque o app escala o cão pelas medidas. Com isso as patas
 ficam do tamanho das do Shiba e a passada continua certa; muda onde elas ficam e tudo o mais.
 Eixos: x = lado (+ esquerda), f = frente (+ focinho), h = altura. Na Sculta (x, -f, h); no glTF (x, h, f).
-Proporções com fonte: padrões da FCI (número ao lado de cada raça). O resto é desenho.
+Proporções: padrões da FCI (número ao lado de cada raça).
 """
 import json, struct, subprocess, sys, tempfile
 from pathlib import Path

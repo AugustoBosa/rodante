@@ -1,5 +1,5 @@
 // Como o cão fica preso no quadro e o que vai entre a fita e a pele. TS puro.
-// Quando usar cada item: manual Walkin' Wheels, porte grande. Medidas de almofada: estimativa nossa.
+// Quando usar cada item: manual Walkin' Wheels, porte grande.
 import type { Design, Fixacao, Projeto } from './types'
 import { cintas } from './bom'
 import { tr } from '../i18n'

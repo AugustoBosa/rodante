@@ -6,7 +6,7 @@ export interface Cao {
   pesoKg: number
 }
 
-/** Medidas do cão em cm, método "deitado de lado" (ver wiki 02). */
+/** Medidas do cão em cm, método "deitado de lado". */
 export interface Medidas {
   alturaPernaCm: number // traseira: prega da coxa → almofada da pata, deitado de lado
   alturaPernaDianteiraCm: number // dianteira: axila → almofada da pata, deitado de lado

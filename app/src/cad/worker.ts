@@ -5,7 +5,7 @@ import { makeCompound, makeCylinder, setOC, type Shape3D, type ShapeMesh } from 
 import { construir, eixoAngulo } from './pecas'
 import type { Design, SpecPeca } from '../model/types'
 
-// ponytail: tamanho descompactado aproximado do WASM, só para a barra quando o servidor manda gzip
+// Tamanho descompactado aproximado do WASM, só para a barra quando o servidor manda gzip
 // (aí o content-length é do arquivo comprimido). Atualizar se trocar a versão do replicad-opencascadejs.
 const TAMANHO_WASM = 22.9e6
 
@@ -73,7 +73,7 @@ function carregar(aoProgresso?: (fracao: number) => void): Promise<void> {
   return pronto
 }
 
-// ponytail: caches sem limite; ok para dezenas de variações por sessão
+// Caches sem limite; ok para dezenas de variações por sessão
 const formas = new Map<string, Shape3D>()
 const malhas = new Map<string, { mesh: ShapeMesh; stl: Blob }>()
 const steps = new Map<string, Blob>()

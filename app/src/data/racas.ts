@@ -1,5 +1,5 @@
 // Faixas aproximadas dos padrões de raça (peso e altura na cernelha).
-// Servem só para sugerir e alertar; a medida do usuário é sempre a fonte (wiki 04).
+// Servem só para sugerir e alertar; a medida do usuário é sempre a fonte.
 export interface Raca {
   id: string
   nome: string

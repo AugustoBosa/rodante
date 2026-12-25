@@ -2,7 +2,7 @@
 // ficam em catálogos (src/locales) indexados pela frase em inglês e caem no inglês se faltar.
 // Textos com valores usam marcadores: tr('de {n} cm', 'of {n} cm', { n }).
 // Para somar um idioma: um arquivo em locales/, um import e uma linha em IDIOMAS.
-// ponytail: idioma fixo por carregamento (trocar recarrega a página); catálogos estáticos,
+// Idioma fixo por carregamento (trocar recarrega a página); catálogos estáticos,
 // carregar sob demanda se passarem de ~10 idiomas.
 import es from './locales/es'
 import fr from './locales/fr'

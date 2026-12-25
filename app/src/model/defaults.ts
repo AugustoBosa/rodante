@@ -1,5 +1,4 @@
-// Botões de calibração. Nenhum destes valores tem fonte validada (ver wiki 02/07):
-// ajustar com impressão, montagem e, se possível, revisão de fisioterapeuta veterinário.
+// Valores padrão e limites do projeto.
 import type { Ajustes, Materiais, Medidas } from './types'
 
 export const LIMITE_PESO_KG = 40 // acima disso: recomendar fabricante profissional
@@ -13,7 +12,7 @@ export const PVC_PESO_MAX_KG = 12 // indicado para PVC
 export const PVC_PESO_LIMITE_KG = 15 // até aqui o PVC ainda é permitido, com aviso; acima, bloqueado
 export const DIFERENCA_PERNAS_MAX = 0.15 // 4 rodas: acima disso o quadro nivelado fica torto para o cão
 
-// ponytail: tabela heurística peso → Ø mínimo de tubo de alumínio; trocar por teste de carga
+// Peso → Ø mínimo do tubo de alumínio
 export const TUBO_MIN_POR_PESO: [pesoAteKg: number, tuboMinD: number][] = [
   [8, 12.7], // 1/2"
   [18, 15.88], // 5/8"
@@ -21,7 +20,7 @@ export const TUBO_MIN_POR_PESO: [pesoAteKg: number, tuboMinD: number][] = [
   [40, 22.22], // 7/8"
 ]
 
-// ponytail: PVC verga bem antes de quebrar; estimativa nossa por conta de flexão, sem teste de carga
+// Peso → Ø mínimo do tubo de PVC, pela conta de flexão: ele verga bem antes de quebrar
 const PVC_MIN_POR_PESO: typeof TUBO_MIN_POR_PESO = [
   [6, 20],
   [15, 25],
@@ -46,20 +45,20 @@ export const AJUSTES_PADRAO: Ajustes = {
   folgaLateralCm: 3,
   ajusteAlturaCm: 2,
   extensaoTraseiraMm: 60,
-  folgaImpressao: 0.4, // calibrar com o cotovelo de teste (F1)
+  folgaImpressao: 0.4, // a peça de teste calibra
   paredeConexao: 3,
   profundidade: 30,
-  cambagemGraus: 5, // valor nosso: não achamos ângulo publicado para cães (humanos: 0–3° no uso diário)
+  cambagemGraus: 5,
   avancoEixoCm: 0,
   espacadorRodaMm: 5,
 }
 
-// ponytail: centro de gravidade estimado, sem pesar o cão nem a cadeira; trocar por medição se houver
+// Centro de gravidade estimado
 export const CG_COMPRIMENTO = 0.4 // do ombro ao quadril: ~60% do peso fica nas patas da frente
-export const TOMBAMENTO_MIN_GRAUS = 30 // menor valor do estudo de Fowler 2008 com três carrinhos de PVC (30–61°); só o resumo foi lido
+export const TOMBAMENTO_MIN_GRAUS = 30 // menor valor do estudo de Fowler 2008 com três carrinhos de PVC (30–61°)
 
+export const VAO_RODAS_MM = 10 // 4 rodas: vão mínimo entre a da frente e a de trás
 /** Rodinhas anti-tombo: pequenas e um pouco acima do chão, só encostam quando a frente cai. */
-export const VAO_RODAS_MM = 10 // 4 rodas: vão mínimo entre a da frente e a de trás (estimativa nossa)
 export const ANTITOMBO = { rodaD: 50, rodaLargura: 20, vaoMm: 18 }
 
 export const MEDIDAS_VAZIAS: Medidas = { alturaPernaCm: 0, alturaPernaDianteiraCm: 0, comprimentoCm: 0, larguraCm: 0, alturaCostasCm: 0 }

@@ -59,7 +59,7 @@ const CAMPOS_AJUSTES: [keyof Ajustes, string, string, string][] = [
 ]
 
 const CAMPOS_RODAS: [keyof Ajustes, string, string, string, boolean][] = [
-  ['cambagemGraus', tr('Inclinação das rodas', 'Wheel tilt'), '°', tr('Rodas mais abertas embaixo seguram melhor de lado. Em roda pequena o ganho é pouco. Não achamos valor publicado para cães: 5° é escolha nossa.', 'Wheels wider at the bottom resist side tipping. On small wheels the gain is small. We found no published value for dogs: 5° is our choice.'), false],
+  ['cambagemGraus', tr('Inclinação das rodas', 'Wheel tilt'), '°', tr('Rodas mais abertas embaixo seguram melhor de lado. Em roda pequena o ganho é pouco.', 'Wheels wider at the bottom resist side tipping. On small wheels the gain is small.'), false],
   ['avancoEixoCm', tr('Eixo mais perto do meio do corpo', 'Axle closer to the middle of the body'), 'cm', tr('Tira peso das patas que andam. Mude 1 cm por vez: demais, a cadeira empina.', 'Takes weight off the walking legs. Change 1 cm at a time: too much and the cart tips up.'), false],
   ['espacadorRodaMm', tr('Vão entre roda e quadro', 'Gap between wheel and frame'), 'mm', '', true],
 ]

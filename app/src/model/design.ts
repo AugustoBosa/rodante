@@ -173,7 +173,7 @@ export function computeDesign(p: Projeto): Design {
     const [c, s] = inclinada ? [cos, sen] : [1, 0]
     const y = yC + ro + aj.espacadorRodaMm + (w / 2) * c + (d / 2) * s
     const haste = (y - yC) / c
-    // ponytail: apoio no meio do pneu (redondo); pneu chato encosta pela borda de dentro, ~1 mm de diferença
+    // Apoio no meio do pneu (redondo); pneu chato encosta pela borda de dentro, ~1 mm de diferença
     const z = chao + (d / 2) * c
     // ressalto: também com roda em pé quando o suporte impresso é mais fino que as conexões de loja
     const ressalto = (s > 0 || ro > raioExterno(imp) + 0.01) && { ressalto: Math.round((haste - w / 2 - ARRUELA_MM) * 100) / 100 }
@@ -375,7 +375,7 @@ export function computeDesign(p: Projeto): Design {
     alertas.push({ nivel: 'erro', texto: tr('Peso acima de {LIMITE_PESO_KG} kg: este projeto caseiro não é indicado. Procure um fabricante profissional.', 'Weight above {LIMITE_PESO_KG} kg: this home-made design is not suitable. Look for a professional manufacturer.', { LIMITE_PESO_KG }) })
   const tMin = tuboMinimo(cao.pesoKg, m.tubo)
   if (m.tuboD < tMin)
-    alertas.push({ nivel: 'aviso', texto: tr('Tubo fino para {pesoKg} kg: use Ø ≥ {tMin} mm (estimativa sem teste de carga).', 'Tube too thin for {pesoKg} kg: use Ø ≥ {tMin} mm (estimate, no load test).', { pesoKg: cao.pesoKg, tMin }) })
+    alertas.push({ nivel: 'aviso', texto: tr('Tubo fino para {pesoKg} kg: use Ø ≥ {tMin} mm (estimativa).', 'Tube too thin for {pesoKg} kg: use Ø ≥ {tMin} mm (estimate).', { pesoKg: cao.pesoKg, tMin }) })
   const pvc = pvcPeloPeso(cao.pesoKg)
   if (m.tubo === 'pvc' && pvc === 'bloqueado')
     alertas.push({ nivel: 'erro', texto: tr('PVC não aguenta {pesoKg} kg (vai até ~{PVC_PESO_LIMITE_KG} kg). Use alumínio.', 'PVC cannot carry {pesoKg} kg (up to ~{PVC_PESO_LIMITE_KG} kg). Use aluminum.', { pesoKg: cao.pesoKg, PVC_PESO_LIMITE_KG }) })

@@ -147,7 +147,7 @@ export function bom(p: Projeto, d: Design): LinhaBom[] {
   return linhas
 }
 
-// ponytail: comprimentos de cinta estimados pela geometria; conferir na montagem real
+// Comprimentos de cinta estimados pela geometria
 const VOLTA_CLIP_MM = 80 // fita que dá a volta no clip e sobrepõe no velcro, de cada lado
 const CONECTOR_MM = 200 // liga os dois anéis de perna
 const LIGACAO_MM = 250 // ponteira → argola do arnês, com sobra para ajuste

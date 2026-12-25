@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react'
 import { BR, US, ES, FR, DE, IT } from 'country-flag-icons/string/3x2'
 import { IDIOMAS, idioma, idiomaNaoSuportado, tr, trocarIdioma } from '../i18n'
 
-// ponytail: bandeira = país do IDIOMAS[].pais; idioma novo → um import acima e uma entrada aqui.
+// Bandeira = país do IDIOMAS[].pais; idioma novo → um import acima e uma entrada aqui.
 const BANDEIRA: Record<string, string> = Object.fromEntries(
   Object.entries({ BR, US, ES, FR, DE, IT }).map(([k, svg]) => [k, `data:image/svg+xml,${encodeURIComponent(svg)}`]),
 )
